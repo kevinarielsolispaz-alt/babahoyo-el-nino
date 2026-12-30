@@ -1,0 +1,60 @@
+/* Diseño renovado (dic 2026). Se carga después de los estilos base de index.html. */
+:root{--page:light-dark(#EEF3F6,#0B2536);--sh:0 1px 2px #09283d14,0 6px 18px #09283d14;--panel:light-dark(#ffffff,#123549);--line:light-dark(#d9e2ea,#28495d)}
+aside{background:var(--page)}nav.tabs{background:var(--panel)}
+h2{font-size:24px;letter-spacing:-.01em}h3{font-size:19px;letter-spacing:-.005em;margin:26px 0 8px}
+button,.wbtn,.item,.ask button{transition:transform .12s ease,box-shadow .12s ease}button:active,.wbtn:active,.calls a:active{transform:scale(.975)}
+
+/* Escena del río: corte de la ciudad con el nivel de hoy */
+.hoy{border-radius:20px;overflow:hidden;margin:0 0 12px;box-shadow:var(--sh);background:var(--c)}
+.esc{position:relative;color:#fff;background:linear-gradient(#14506F,#5E9DB4 58%,#B9D5D8)}
+.esc.tarde{background:linear-gradient(#27395F,#8E6A86 52%,#EDB48A)}.esc.noche{background:linear-gradient(#071A2B,#143B57 65%,#28586F)}
+.esc svg{display:block;width:100%;height:auto}
+.esc .num{position:absolute;left:16px;top:10px;text-shadow:0 1px 6px #0006}.esc .num b{display:block;font-size:clamp(44px,13vw,58px);font-weight:300;line-height:1.02;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.esc .num b small{font-size:.48em;margin-left:.14em}
+.esc .num span{font-size:14px;line-height:1.3;display:block}
+.ola{animation:ola 9s linear infinite}.ola.b{animation-duration:14s;animation-direction:reverse}@keyframes ola{to{transform:translateX(-120px)}}
+.gotas{animation:gota .9s linear infinite}@keyframes gota{to{transform:translate(-9px,46px)}}
+.hoy .sem{margin:0;border-radius:0;box-shadow:none;background:none;display:block;padding:14px 16px 12px}
+.hoy .st1{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hoy .sem .lights{flex-direction:row;padding:6px 8px;gap:6px;border-radius:99px}.hoy .sem .lights i{width:15px;height:15px;box-shadow:none}
+.hoy .semt{font-size:26px}.hoy p{font-size:16.5px;line-height:1.45}
+
+/* Accesos principales */
+.ask{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ask button,.ask a{min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--panel);color:var(--ink);border:0;border-radius:16px;box-shadow:var(--sh);font-weight:700;font-size:15px;line-height:1.2;padding:10px;text-align:center;text-decoration:none}
+.ask .ic{color:light-dark(#1F5F8B,#8fd3ff)}.ask a.sos{background:#C93A50;color:#fff}.ask a.sos .ic{color:#fff}
+.ask button:hover,.ask button:focus-visible{border:0;box-shadow:0 0 0 2px var(--pink),var(--sh)}
+
+/* Tarjetas */
+.item,.mio,.kv div,.oe>div,.wiz{background:var(--panel);box-shadow:var(--sh)}
+.item{border-color:transparent;border-radius:16px;padding:14px 16px;margin:10px 0}.item .t{font-size:17px;line-height:1.3;margin-top:4px}
+.mio,.av,.cam,.oir{border-radius:16px}.oir{background:var(--panel);box-shadow:var(--sh)}.oir .ic{color:light-dark(#1F5F8B,#8fd3ff)}
+.av{border:0;border-left:5px solid light-dark(#1F5F8B,#8fd3ff);background:light-dark(#DFECF5,#14415F)}
+.d10{background:var(--panel);border-radius:16px;box-shadow:var(--sh);padding:4px 14px}.d10>div:last-child{border:0}
+.bag{background:var(--panel);border-radius:16px;box-shadow:var(--sh);padding:8px 14px!important}.bag input:checked{filter:none}
+.calls a{background:var(--panel);border:0;box-shadow:var(--sh);border-radius:14px}.calls a.c911{background:#C93A50}
+.depth div{border-radius:14px;background:var(--panel);box-shadow:var(--sh)}.depth img{border-radius:10px}
+
+/* Mapa */
+.mk{border-radius:99px;padding:4px 10px;box-shadow:0 2px 6px #0006}.mk.alb{background:#14807F}.mk.exit{background:#2F67B8}
+.maplibregl-ctrl-group{border-radius:14px!important;overflow:hidden;box-shadow:0 2px 10px #0004!important}
+#legend{border-radius:14px}#lvl{border-radius:18px;box-shadow:0 6px 24px #0005}
+#lvl input[type=range]{appearance:none;-webkit-appearance:none;height:30px;background:none;margin:2px 0 0;display:block}
+#lvl input::-webkit-slider-runnable-track{height:10px;border-radius:9px;background:linear-gradient(90deg,#2F9E72 0 16.7%,#F2C14E 16.7% 36.7%,#F07832 36.7% 46.7%,#D9475C 46.7% 60%,#9B1D45 60%)}
+#lvl input::-moz-range-track{height:10px;border-radius:9px;background:linear-gradient(90deg,#2F9E72 0 16.7%,#F2C14E 16.7% 36.7%,#F07832 36.7% 46.7%,#D9475C 46.7% 60%,#9B1D45 60%)}
+#lvl input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:#fff;border:5px solid #C23A6E;box-shadow:0 2px 8px #0008}
+#lvl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid #C23A6E;box-shadow:0 2px 8px #0008}
+.ticks{margin:0 14px}#lvlmean{border:0;padding:0}
+
+@media(max-width:900px){
+ header{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+ .ask{grid-template-columns:1fr 1fr;gap:10px}.ask button,.ask a{min-height:66px;flex-direction:row;justify-content:flex-start;text-align:left;font-size:15.5px;gap:10px;padding:10px 12px}
+ #mas:not([hidden]){background:var(--page)}#mas ul{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ #mas li button{height:100%;border:0;border-radius:16px;background:var(--panel);box-shadow:var(--sh);padding:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px}#mas li .ic{color:light-dark(#1F5F8B,#8fd3ff);margin-bottom:4px}#mas li span{line-height:1.3}
+ #bnav{box-shadow:0 -4px 18px #0003}#bnav button{border-top:0;position:relative}#bnav button[aria-current] .ic{background:#C23A6E;border-radius:99px;padding:3px 0;width:52px;height:30px}#bnav .ic{height:30px;padding:3px 0;width:52px}
+ #lvl .row{display:grid;grid-template-columns:auto auto 1fr;gap:0 10px;align-items:center}#lvl .row>span:first-child{grid-column:1/-1;font-size:13px;color:#C7DAE8}#lvl .big{font-size:30px;font-variant-numeric:tabular-nums}#lvlstat{font-weight:700;font-size:14.5px;white-space:nowrap}#lvlkind{white-space:nowrap;justify-self:end;font-size:12.5px}
+ #todaybtn{display:none}#lvl:has(#lvlkind.on) #todaybtn{display:block;position:absolute;right:10px;top:6px;margin:0;background:#C23A6E;min-height:34px}
+ #lvlmean{font-size:13.5px;margin-top:2px}#lvl{padding:8px 14px 10px}
+ body[data-v=mapa] #mapwrap{height:calc(100dvh - 108px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - var(--barra,0px))}
+ #pilotbadge{left:12px!important;right:62px;transform:none!important;max-width:none!important;top:58px!important;font-size:12px!important}#pilotbadge button{min-height:34px!important;padding:4px 10px!important;border-radius:9px!important}
+}
+@media(prefers-reduced-motion:reduce){.ola,.gotas{animation:none}}

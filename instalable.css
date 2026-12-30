@@ -1,0 +1,10 @@
+/* Solo en la versión instalable */
+#barra{position:relative;z-index:19;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 16px;background:light-dark(#DCEBE4,#12392F);color:var(--ink);font-size:14px;line-height:1.25;min-height:50px}
+#barra>div{flex:1}#barra b{display:block;font-size:14.5px}#barra button{flex:none;min-height:44px;padding:0 14px;background:#1C6E4E;color:#fff;font-weight:700;font-size:14px;white-space:nowrap}#barra button[disabled]{opacity:.7}
+#barra.media{background:#F7DFA2;color:#241500}#barra.media button{background:#7A4A00}
+#barra.vieja{background:#B52F45;color:#fff}#barra.vieja button{background:#fff;color:#8E1F33}
+#barra.nueva{background:#1F5F8B;color:#fff}#barra.nueva button{background:#fff;color:#123B53}
+#insta{background:var(--panel);box-shadow:var(--sh);border-radius:16px;padding:14px 16px;margin:14px 16px 0}#insta b.t{font-size:18px;display:block}#insta p{margin:4px 0 10px;font-size:15px}#insta ol{margin:4px 0 10px;padding-left:22px;font-size:15px}#insta .r{display:flex;gap:8px;flex-wrap:wrap}#insta .r button{flex:1 1 130px;background:#1C6E4E;color:#fff;font-weight:700}#insta .r button.no{background:var(--line);color:var(--ink)}
+#lista{font-size:14px;color:var(--mute);margin:14px 0 0}
+@media(max-width:900px){#barra{position:sticky;top:calc(44px + env(safe-area-inset-top,0px));margin:0}body.pres #barra{display:none}}
+@media(min-width:901px){main{height:calc(100vh - 76px - var(--barra,50px))}body.pres #barra{display:none}}
