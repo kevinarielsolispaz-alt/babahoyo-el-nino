@@ -256,7 +256,11 @@ function renderFechas(){
 }
 function renderFuentes(){
   $("v-fuentes").innerHTML = `<h2>Fuentes y método</h2>
-  <h3>Novedades de la versión 6 (30 dic 2026)</h3>
+  <h3>Novedades de la versión 6.1 (30 dic 2026)</h3>
+  <ul><li>«Plan para esta noche»: cuando el INAMHI avisa de lluvias fuertes para la noche, Inicio muestra desde las 16h00 qué dejar listo antes de dormir, según su barrio, y permite enviarlo por WhatsApp.</li>
+  <li>El aviso de lluvias dice si ya está vigente o cuánto falta para que empiece.</li>
+  <li>«¿Dónde está mi albergue?» advierte que Google Maps no sabe qué calles tienen agua.</li></ul>
+  <h3>Versión 6 (30 dic 2026)</h3>
   <ul><li>Inicio abre con un dibujo del río al nivel de hoy, que muestra qué partes de la ciudad se mojan primero, y el 911 está a la vista. Es un esquema, no está a escala.</li>
   <li>El mapa 3D tiene agua con ondas, techos con textura y sombras. De cerca, las paredes y los techos llevan el color de riesgo de la leyenda. Las texturas son ilustrativas.</li>
   <li>El panel del nivel ocupa menos espacio en el celular y su barra muestra los colores de cada etapa.</li></ul>

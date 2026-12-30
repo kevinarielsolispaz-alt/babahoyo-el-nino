@@ -60,7 +60,7 @@ function lluvia(){
   const f = w.frase.trim().replace(/\.$/, ""), i = t.indexOf(f), rest = i < 0 ? "" : (t.slice(0,i) + t.slice(i+f.length)).replace(/^[.\s]+/, "").replace(/\s+\.$/, "").replace(/\.\s+\.\s/g, ". ");
   // La fuente enlazada es la de ese aviso: si la frase trae número («N.º 95»), la noticia debe traer el mismo.
   const num = /N\.º \d+/.exec(f)?.[0], n = (S.noticias||[]).find(x => /inamhi/i.test(x.titulo) && (num ? x.titulo.includes(num) : !/N\.º \d+/.test(x.titulo)));
-  return `<div class="av" role="status"><b>Aviso de lluvias del INAMHI</b><p>${esc(f)}. ${n ? link(n.url, "Fuente: " + n.medio) : ""}</p>${rest ? `<details class="pq"><summary>Más sobre la lluvia prevista</summary>${esc(rest)}</details>` : ""}</div>`;
+  return `<div class="av" role="status"><b>Aviso de lluvias del INAMHI</b>${estadoAviso(f) ? `<p class="cuando">${esc(estadoAviso(f))}.</p>` : ""}<p>${esc(f)}. ${n ? link(n.url, "Fuente: " + n.medio) : ""}</p>${rest ? `<details class="pq"><summary>Más sobre la lluvia prevista</summary>${esc(rest)}</details>` : ""}</div>`;
 }
 // Aviso oficial de lluvias (INAMHI) o alerta oficial vigente que nombra a Babahoyo
 function officialWarn(){
@@ -73,12 +73,29 @@ function officialWarn(){
   return { inamhi: !!frase, frase, color, nac: /nacional/i.test(a.ambito||""), oficial: !/propia/i.test(a.ambito||"") && ["roja","naranja","amarilla"].includes(color) };
 }
 // Aviso de lluvia vigente, en una frase. El modelo de la app solo mira el río: con lluvia fuerte las calles se anegan aunque el río no llegue.
+const frasesLluvia = () => (B.S.lluvia_72h_mm?.fuente || "").split(/\.\s+/).filter(f => /INAMHI/i.test(f) && /(Babahoyo|Los Ríos)/i.test(f) && /(advertencia|lluvias? (muy )?(fuertes|intensas)|tormentas)/i.test(f) && !/(no nombra a Babahoyo|sin advertencia|ya no|finaliz)/i.test(f) && !vencida(f));
+// Inicio y fin de un aviso: «desde las 19h00 del miércoles 30 hasta las 07h00 del jueves 31 de diciembre». null si la frase no trae las dos horas.
+function ventana(f){
+  const m = new RegExp(`desde (las (\\d{1,2})[h:](\\d{2})(?: del? (?:\\p{L}+ )?(\\d{1,2})(?: de (${MES.join("|")}))?)?) hasta (las (\\d{1,2})[h:](\\d{2}) del? (?:\\p{L}+ )?(\\d{1,2}) de (${MES.join("|")}))`, "iu").exec(f); if (!m) return null;
+  const n = new Date(), mf = MES.indexOf(m[10].toLowerCase()), fin = new Date(n.getFullYear(), mf, +m[9], +m[7], +m[8]);
+  if (fin - n > 180*DAY) fin.setFullYear(fin.getFullYear()-1); else if (n - fin > 180*DAY) fin.setFullYear(fin.getFullYear()+1);
+  const di = m[4] ? +m[4] : +m[9], ini = new Date(fin.getFullYear(), m[5] ? MES.indexOf(m[5].toLowerCase()) : di > +m[9] ? mf-1 : mf, di, +m[2], +m[3]);
+  if (ini > fin) ini.setFullYear(ini.getFullYear()-1);
+  return { ini, fin, desde: m[1], hasta: m[6] };
+}
 function avisoLluvia(){
   const w = officialWarn(); if (!w.inamhi) return null;
-  const fs = (B.S.lluvia_72h_mm?.fuente || "").split(/\.\s+/).filter(f => /INAMHI/i.test(f) && /(Babahoyo|Los Ríos)/i.test(f) && /(advertencia|lluvias? (muy )?(fuertes|intensas)|tormentas)/i.test(f) && !/(no nombra a Babahoyo|sin advertencia|ya no|finaliz)/i.test(f) && !vencida(f));
-  const t = (fs.length ? fs : [w.frase]).slice(0,2).map(f => { const m = /hasta ((?:las \d{1,2}[h:]\d{2} )?(?:del? |el )?(?:\p{L}+ )?\d{1,2} de \p{L}+)/u.exec(f);
-    return `${/de moderadas a fuertes/i.test(f) ? "lluvias de moderadas a fuertes" : /lluvias? (muy )?(fuertes|intensas)/i.test(f) ? "lluvias fuertes" : "lluvias"} en ${/Babahoyo/i.test(f) ? "Babahoyo" : "Los Ríos"}${m ? ` hasta ${m[1]}` : ""}`; });
+  const fs = frasesLluvia();
+  const t = (fs.length ? fs : [w.frase]).slice(0,2).map(f => { const m = /hasta ((?:las \d{1,2}[h:]\d{2} )?(?:del? |el )?(?:\p{L}+ )?\d{1,2} de \p{L}+)/u.exec(f), v = ventana(f);
+    return `${/de moderadas a fuertes/i.test(f) ? "lluvias de moderadas a fuertes" : /lluvias? (muy )?(fuertes|intensas)/i.test(f) ? "lluvias fuertes" : "lluvias"} en ${/Babahoyo/i.test(f) ? "Babahoyo" : "Los Ríos"}${v && v.ini > new Date() ? ` desde ${v.desde}` : ""}${m ? ` hasta ${m[1]}` : ""}`; });
   return `El INAMHI prevé ${t.join(", y ")}.`;
+}
+// «Empieza a las 19h00 de hoy, en unas 2 horas» o «Vigente ahora, hasta las 07h00 del jueves 31 de diciembre».
+function estadoAviso(f){
+  const v = ventana(f), n = new Date(); if (!v) return "";
+  if (n >= v.ini) return `Vigente ahora, hasta ${v.hasta}`;
+  const min = (v.ini - n) / 6e4, h = Math.round(min / 60), hoyMismo = v.ini.toDateString() === n.toDateString();
+  return `Empieza a ${hoyMismo ? v.desde.replace(/ del? .*/, "") + " de hoy" : v.desde}${min < 60 ? ", en menos de 1 hora" : h <= 12 ? `, en ${h === 1 ? "cerca de 1 hora" : `unas ${h} horas`}` : ""}`;
 }
 B.avisoLluvia = () => { try { return B.S?.nivel_rio ? avisoLluvia() : null; } catch(e) { return null; } };
 const SOLO_RIO = "El modelo de la app solo mira el río: con lluvia fuerte, las calles y casas bajas pueden anegarse aunque el río no llegue.";
@@ -117,8 +134,45 @@ function etapaPara(s, st){
 const acciones = k => (avisoLluvia() ? [PASO_LLUVIA] : []).concat(B.ACTIONS[k]);
 function renderHacer(){
   const el = $("hacer"); if (!el) return; const s = miSector(), k = etapaPara(s, semaforo().st);
-  el.innerHTML = `<h3>Qué hacer hoy${s ? ` en ${esc(s.name)}` : ""}</h3><ol class="steps">${acciones(k).map(a=>`<li>${esc(a)}</li>`).join("")}</ol><p class="mute" style="margin:-6px 0 14px">Orientación de la app, no una orden oficial. Si el COE o el 911 indican otra cosa, haga eso.</p>`;
+  el.innerHTML = `<h3>Qué hacer hoy${s ? ` en ${esc(s.name)}` : ""}</h3><ol class="steps">${acciones(k).filter(a => a !== PASO_LLUVIA || !noche()).map(a=>`<li>${esc(a)}</li>`).join("")}</ol><p class="mute" style="margin:-6px 0 14px">Orientación de la app, no una orden oficial. Si el COE o el 911 indican otra cosa, haga eso.</p>`;
 }
+
+// ---------- Plan para esta noche: entre las 16h00 y las 06h00, si un aviso de lluvia fuerte del INAMHI cubre la noche ----------
+function noche(){
+  try {
+    if (!officialWarn().inamhi) return null; const n = new Date(), h = n.getHours(); if (h < 16 && h >= 6) return null;
+    const a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - (h < 6 ? 1 : 0), 19), b = new Date(a.getFullYear(), a.getMonth(), a.getDate()+1, 6);
+    const c = frasesLluvia().map(f => ({ f, v: ventana(f) })).filter(x => x.v && x.v.ini < b && x.v.fin > a && x.v.fin > n); if (!c.length) return null;
+    const x = c.find(y => /Babahoyo/i.test(y.f)) || c[0];
+    return { ...x, id: `${a.getFullYear()}-${a.getMonth()+1}-${a.getDate()}`, antes: n < x.v.ini, fuerza: /de moderadas a fuertes/i.test(x.f) ? "lluvias de moderadas a fuertes" : "lluvias fuertes", lugar: /Babahoyo/i.test(x.f) ? "Babahoyo" : "Los Ríos" };
+  } catch(e) { return null; }
+}
+function pasosNoche(N, s){
+  const r = s && resumenBarrio(s), baja = r && (r.of?.des || r.pw >= 10 || r.unc), alb = r && !r.alb.shut ? `${r.alb.a.n}, a ${fmt(r.alb.d,1)} km${r.alb.open ? "" : " (sin confirmar que esté abierto)"}` : "";
+  return [
+    ...(baja ? [N.antes ? `${s.name} tiene zonas que se mojan primero. Si su casa es baja y tiene a dónde ir, vaya antes de que empiece la lluvia.` : `${s.name} tiene zonas que se mojan primero. Si el agua llega a su calle, llame al 911 y no espere a que entre a la casa.`] : []),
+    "Acuerden turnos para mirar la calle cada 2 horas. Pongan la alarma y dejen los celulares cargados y con sonido.",
+    "Dejen junto a la puerta la mochila, los documentos, las medicinas, una linterna y zapatos cerrados.",
+    "Niños, adultos mayores y enfermos duermen en la parte más alta de la casa.",
+    (N.antes ? "Antes de que llueva, despejen el sumidero de la cuadra. " : "Durante la lluvia no salgan a limpiar el sumidero. ") + "Suban lo que esté en el piso. Corten la luz si el agua se acerca a los tomacorrientes, solo si el piso y las manos están secos.",
+    `De noche no crucen calles con agua: no se ven los huecos ni la corriente. Si quedan atrapados, suban a lo más alto y llamen al 911.${alb ? ` Albergue: ${alb}. Confirmen antes de ir.` : ""}` ];
+}
+const hechosNoche = N => { try { const x = JSON.parse(LS.get("bbh_noche") || "{}"); return x.id === N.id ? x.k : []; } catch(e) { return []; } };
+function renderNoche(){
+  const el = $("noche"); if (!el) return; const N = noche(); if (!N) { el.innerHTML = ""; return; }
+  const s = miSector(), ps = pasosNoche(N, s), ok = hechosNoche(N), ex = ps.length === 6 ? 0 : 1; // la clave de cada paso no cambia si se elige otro barrio
+  const wa = [`Plan para esta noche${s ? ` (${s.name}, Babahoyo)` : " en Babahoyo"}. El INAMHI prevé ${N.fuerza} en ${N.lugar} desde ${N.v.desde} hasta ${N.v.hasta}.`, ...ps.map((p,j) => `${j+1}. ${p}`), "Orientación de una app de apoyo, no una orden oficial. Emergencias: 911."].join("\n");
+  el.innerHTML = `<section class="plnoche" aria-labelledby="noct"><h3 id="noct">Plan para esta noche${s ? ` en ${esc(s.name)}` : ""}</h3>
+    <p>El INAMHI prevé ${N.fuerza} en ${N.lugar}. ${esc(estadoAviso(N.f))}.</p>
+    <ul>${ps.map((p,j) => `<li><label><input type="checkbox" data-noc="${j+ex}" ${ok.includes(j+ex)?"checked":""}><span>${esc(p)}</span></label></li>`).join("")}</ul>
+    <a class="wbtn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(wa)}">Enviar el plan a mi familia</a>
+    <p class="pie">Orientación de la app, no una orden oficial. Si el COE o el 911 indican otra cosa, haga eso.</p></section>`;
+}
+document.addEventListener("change", e => { const b = e.target.closest?.("[data-noc]"), N = b && noche(); if (!N) return; const k = new Set(hechosNoche(N)); b.checked ? k.add(+b.dataset.noc) : k.delete(+b.dataset.noc); LS.set("bbh_noche", JSON.stringify({ id: N.id, k: [...k] })); });
+// Con la app abierta, el aviso y el plan siguen la hora: «empieza en…», «vigente ahora», y se quitan al terminar.
+let sello = "";
+const alDia = () => { if (document.hidden || !$("lluv") || !B.S?.nivel_rio || !B.D?.sect) return; const h = lluvia(), N = noche(), k = h + (N ? N.id + N.antes : ""); if (k !== sello) { sello = k; $("lluv").innerHTML = h; renderNoche(); renderHacer(); } };
+setInterval(alDia, 6e4); document.addEventListener("visibilitychange", alDia);
 
 // ---------- Escuchar: lee en voz alta lo esencial ----------
 const TTS = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window ? window.speechSynthesis : null;
@@ -131,7 +185,7 @@ function textoVoz(){
   if (s) { const r = resumenBarrio(s);
     out.push(`Su barrio, ${s.name}: ${r.v[0].toLowerCase()}.`, ...(r.of ? [`Reporte oficial: ${r.of.txt.replace(/ \(.*$/,"")}, según la Secretaría de Gestión de Riesgos.`] : []), ...(r.ll ? [SOLO_RIO] : []), r.alb.shut ? "No hay un albergue abierto confirmado. Llame al 911." : `Albergue ${r.alb.open ? "abierto según el último reporte" : "sin confirmar"}: ${r.alb.a.n}, a ${fmt(r.alb.d,1)} km. Confirme el cupo antes de ir.`,
       r.sal ? `Salida: ${r.sal.r.name}. ${r.sal.st.k === "ok" ? "Habilitada" : "Paso restringido"}, según ${r.sal.st.e ? `el reporte ${r.sal.st.e.txt}` : "un reporte sin fecha"}.${r.sal.st.e?.dias === 0 ? "" : " Puede haber cambiado: confirme con el 911."}` : "Ninguna salida tiene paso confirmado."); }
-  out.push("Qué hacer hoy.", ...acciones(etapaPara(s, sm.st)), "En una emergencia llame al 911.");
+  out.push("Qué hacer hoy.", ...acciones(etapaPara(s, sm.st)).filter(a => a !== PASO_LLUVIA || !noche()), ...(noche() ? ["Plan para esta noche.", ...pasosNoche(noche(), s)] : []), "En una emergencia llame al 911.");
   return out.flatMap(t => hablado(t).split(/(?<=[.;])(?<!\b\p{Lu}\.)\s+/u)).filter(Boolean); // frases cortas: algunos celulares cortan las largas
 }
 function pintarVoz(msg){
@@ -245,7 +299,8 @@ function renderInicio(){
   </div>
   <div id="wiz"></div>
   ${TTS ? `<button id="oir" class="oir"></button><div id="oirmsg" class="mute" role="status"></div>` : ""}
-  ${lluvia()}
+  <div id="lluv">${lluvia()}</div>
+  <div id="noche"></div>
   <div id="cambios"></div>
   <div id="mio"></div>
   <div id="hacer"></div>
@@ -362,7 +417,7 @@ function msgBarrio(s){
     + (r.sal ? `${r.sal.r.name}: ${r.sal.st.k === "ok" ? "habilitada" : "paso restringido"}, ${r.sal.st.e ? `reporte ${r.sal.st.e.txt}` : "reporte sin fecha"}${r.sal.st.e?.dias === 0 ? "" : "; confirmar antes con el 911"}. ` : "Sin salida con paso confirmado. ") + "Emergencias: 911.";
 }
 function renderMio(){
-  renderHacer(); if (leyendo && miSector()?.id !== vozSid) callar();
+  renderNoche(); renderHacer(); if (leyendo && miSector()?.id !== vozSid) callar();
   vozSid = miSector()?.id;
   const el = $("mio"); if (!el) return; const s = B.D.sect.find(x => String(x.id) === (LS.get("bbh_sector") ?? ""));
   if (!s) { el.innerHTML = `<div class="mio"><b class="mt">Mi barrio</b><label class="mute" for="msel">Elíjalo una vez y aquí verá su riesgo, su albergue y su salida.</label><select id="msel"><option value="">Elegir barrio o ciudadela</option>${sectorOptions("")}</select></div>`; return; }
@@ -499,7 +554,7 @@ function renderWiz(){
       const al = B.D.lug.albergues.map((a,j) => ({ a, j, d: km([s.lon,s.lat],[a.lon,a.lat]), shut: B.albClosed(a), open: B.albOpen(a), safe: a.u > worst + 0.3 })).sort((x,y)=>x.d-y.d);
       const best = pickAlb(al), x911 = best.shut;
       body = `<div class="ans" style="--c:#27A6A6"><b>${esc(best.a.n)}</b><p>${x911?`No hay un albergue abierto confirmado. <b>Llame al 911</b> para que le indiquen a dónde ir. `:best.open?"Abierto según el último reporte oficial. ":"Sin confirmar que esté abierto: llame antes al 911. "}A ${fmt(best.d,1)} km en línea recta de ${esc(s.name)}. Su terreno se mojaría recién con el río a ${fmt(best.a.u)} m.</p>
-        <a class="wbtn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${best.a.lat},${best.a.lon}&travelmode=walking">Cómo llegar (abre Google Maps)</a></div>
+        <a class="wbtn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${best.a.lat},${best.a.lon}&travelmode=walking">Cómo llegar (abre Google Maps)</a><p class="mute">Google Maps no sabe qué calles tienen agua. Si encuentra agua en el camino, regrese y llame al 911.</p></div>
         <ul class="clean">${al.map(x=>{const lv=B.albLive(x.a);return `<li class="item" data-alb="${x.j}"><div class="t">${esc(x.a.n)}${x.shut?" (cerrado)":""}</div><div class="mute">${fmt(x.d,1)} km · ${esc(lv?lv.estado:x.a.e)}</div></li>`}).join("")}</ul>
         <div class="mute" style="font-size:12.5px">Confirme con el 911 o el Municipio que el albergue esté abierto antes de ir.</div>`;
       setTimeout(() => showSel(s, { alb: best.a }), 0);
