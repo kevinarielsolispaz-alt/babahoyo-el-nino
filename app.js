@@ -71,7 +71,7 @@ function stageName(L){ return L>=7.8?"Extremo":L>=7.4?"Peligro":L>=7.1?"Alerta":
 const ACTIONS = {
   Normal:["Arme la mochila de emergencia: agua, documentos en funda hermética, medicinas, linterna, cargador.","Ubique su albergue más cercano y la salida de la ciudad que le corresponde.","Limpie sumideros y canales de su cuadra."],
   Vigilancia:["Eleve enseres, electrodomésticos y documentos a más de 1 m.","Prepare la salida de adultos mayores, niños y personas con discapacidad de sectores bajos.","Siga los reportes de EMSABA y del COE cantonal cada pocas horas."],
-  Alerta:["Evacuación preventiva de las viviendas que se mojan por debajo de 7,40 m (vea su sector).","No cruce calles con agua en movimiento: 15 cm pueden tumbar a una persona.","Corte la electricidad si el agua se acerca a los tomacorrientes."],
+  Alerta:["Evacuación preventiva de las viviendas que se mojan por debajo de 7,40 m (vea su sector).","No cruce calles con agua en movimiento: 15 cm pueden tumbar a una persona.","Corte la electricidad si el agua se acerca a los tomacorrientes, solo si el piso y sus manos están secos."],
   Peligro:["Vaya a un albergue o a casa de familiares en zona alta.","Si debe salir de la ciudad, use solo las rutas marcadas como habilitadas.","Llame al 911 ante cualquier persona atrapada."],
   Extremo:["El centro también puede inundarse: diríjase a albergues en terreno sobre 8 m.","Evite los puentes y la Troncal en tramos bajos.","Quédese en el piso más alto si no puede evacuar y pida ayuda al 911."]
 };
@@ -256,7 +256,10 @@ function renderFechas(){
 }
 function renderFuentes(){
   $("v-fuentes").innerHTML = `<h2>Fuentes y método</h2>
-  <h3>Novedades de la versión 6.2 (31 dic 2026)</h3>
+  <h3>Novedades de la versión 6.3 (31 dic 2026)</h3>
+  <ul><li>«¿Qué hago si…?», en Inicio: pasos cortos para nueve casos (entra agua a la casa, carro atrapado, cable caído, serpiente, ahogado, agua segura, diarrea, fiebre y limpieza), con lo que no se debe hacer y sus fuentes de salud y emergencias. Funciona sin internet una vez cargada la app.</li>
+  <li>El consejo de cortar la luz aclara que solo se hace con el piso y las manos secos.</li></ul>
+  <h3>Versión 6.2 (31 dic 2026)</h3>
   <ul><li>«Necesito ayuda», en Inicio: arma lo que debe decir al 911 (dónde está, cuántos son, hasta dónde llega el agua) y un mensaje con su ubicación para enviar por SMS o WhatsApp. La app no avisa al 911: hay que llamar.</li>
   <li>«Los próximos 10 días» dice también hasta dónde podría llegar el río en el peor caso.</li>
   <li>Dos avisos seguidos de lluvia fuerte se leen como uno solo.</li></ul>

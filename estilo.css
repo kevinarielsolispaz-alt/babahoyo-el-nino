@@ -76,3 +76,15 @@ button,.wbtn,.item,.ask button{transition:transform .12s ease,box-shadow .12s ea
 .ayb>input,.ayb>select{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--mute);border-radius:10px;background:var(--panel);color:var(--ink);box-sizing:border-box}
 .ayb fieldset{border:0;padding:0;margin:0;min-width:0;display:flex;flex-wrap:wrap;gap:8px}.ayb legend{float:left;width:100%}.chk{position:relative;cursor:pointer}.chk input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}.chk span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--mute);border-radius:99px;font-size:15.5px}.chk input:checked+span{background:#1F5F8B;border-color:#1F5F8B;color:#fff;font-weight:700}.chk input:focus-visible+span{outline:3px solid #E85D91;outline-offset:2px}
 .ayb .wbtn{margin-top:8px}@media(max-width:600px){#ayu{height:100dvh;border-radius:0}}
+
+/* ¿Qué hago si…? */
+.pedir.gui{color:light-dark(#123F61,#CFE8FB);background:light-dark(#E3EEF7,#17405E);border-color:#4C83D1}
+#guia{border:0;padding:0;margin:auto;width:min(520px,100vw);max-width:100vw;max-height:100dvh;overflow:auto;background:var(--panel);color:var(--ink);outline:0;border-radius:16px}#guia::backdrop{background:#09283Dd9}
+.caso{border-top:1px solid var(--line)}.caso:last-child{border-bottom:1px solid var(--line)}.caso summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;font-size:17.5px;font-weight:700;line-height:1.25;cursor:pointer;list-style:none}.caso summary::-webkit-details-marker{display:none}
+.caso summary::after{content:"";flex:none;width:10px;height:10px;margin-right:6px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.caso[open] summary::after{transform:rotate(-135deg)}
+.caso>div{padding:0 0 18px}.caso h3{margin:12px 0 4px;font-size:16px}.caso li{font-size:16.5px;line-height:1.42;margin:8px 0}.caso .nno{color:light-dark(#A8233B,#FFB3BF)}
+.noh{list-style:none;padding:0;margin:0}.noh li{position:relative;padding-left:28px}.noh li::before{content:"✕";position:absolute;left:4px;font-weight:700;color:light-dark(#A8233B,#FFB3BF)}
+.c9{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;border:2px solid #C93A50;color:light-dark(#8E1F33,#FFC9D1);font-weight:700;text-decoration:none}
+.caso table{width:100%;border-collapse:collapse;margin:10px 0;font-size:16.5px}.caso caption{text-align:left;font-size:14px;color:var(--mute);padding-bottom:4px}.caso th,.caso td{text-align:left;padding:9px 6px;border-top:1px solid var(--line)}.caso td{font-weight:700}
+@media(max-width:600px){#guia{height:100dvh;border-radius:0}}
+@media(max-width:380px){#lvl .big{font-size:25px}#lvl .row{gap:0 7px}#lvlstat{font-size:13px}#lvlkind{font-size:11.5px;padding-left:7px;padding-right:7px}}

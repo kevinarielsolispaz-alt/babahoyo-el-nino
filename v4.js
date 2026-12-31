@@ -307,6 +307,7 @@ function renderInicio(){
     <a class="sos" href="tel:911">${ICO.tel}Llamar al 911</a>
   </div>
   <button class="pedir" data-ay="abrir">${ICO.pin}<span><b>Necesito ayuda</b>Prepare qué decir al 911 y envíe su ubicación a su familia</span></button>
+  <button class="pedir gui" data-guia="abrir">${ICO.lib}<span><b>¿Qué hago si…?</b>Entra agua, hay un cable caído, una serpiente, falta agua segura</span></button>
   <div id="wiz"></div>
   ${TTS ? `<button id="oir" class="oir"></button><div id="oirmsg" class="mute" role="status"></div>` : ""}
   <div id="lluv">${lluvia()}</div>
@@ -389,12 +390,12 @@ function escena(sm){
 
 // ---------- Íconos ----------
 const svg = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const ICO = { pin: svg('<path d="M12 21c4.500-5 7-8.300 7-11.500a7 7 0 0 0-14 0C5 12.700 7.500 16 12 21z"/><path d="M12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/>'), voz: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), parar: svg('<path d="M7 7h10v10H7z"/>'), casa: svg('<path d="M4 10.5 12 4l8 6.5V17H4z"/><path d="M10 17v-4h4v4M3 21c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/>'), via: svg('<path d="M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"/>'), tel: svg('<path d="M6.5 3.5 9 4l1.2 4-2 1.6a12 12 0 0 0 6.2 6.2l1.6-2 4 1.2.5 2.5c0 1.6-1.4 3-3 3C10.500 20 4 13.500 3.500 6.500c0-1.600 1.400-3 3-3z"/>'), alb: svg('<path d="M12 4 3 20h18z"/><path d="M12 11l-4 9M12 11l4 9"/>') };
+const ICO = { lib: svg('<path d="M12 6.500C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.500 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/>'), pin: svg('<path d="M12 21c4.500-5 7-8.300 7-11.500a7 7 0 0 0-14 0C5 12.700 7.500 16 12 21z"/><path d="M12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/>'), voz: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), parar: svg('<path d="M7 7h10v10H7z"/>'), casa: svg('<path d="M4 10.5 12 4l8 6.5V17H4z"/><path d="M10 17v-4h4v4M3 21c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/>'), via: svg('<path d="M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"/>'), tel: svg('<path d="M6.5 3.5 9 4l1.2 4-2 1.6a12 12 0 0 0 6.2 6.2l1.6-2 4 1.2.5 2.5c0 1.6-1.4 3-3 3C10.500 20 4 13.500 3.500 6.500c0-1.600 1.400-3 3-3z"/>'), alb: svg('<path d="M12 4 3 20h18z"/><path d="M12 11l-4 9M12 11l4 9"/>') };
 
 // ---------- Aviso de datos viejos ----------
 function viejo(){
   const h = (Date.now() - new Date(B.S.fecha_consulta)) / 36e5; if (!(h > 20)) return "";
-  return `<div class="rapid" role="alert"><b>Datos de hace ${h > 48 ? pct(h/24) + " días" : pct(h) + " horas"}</b><p>La revisión automática no se ha actualizado. Confirme la situación con el 911 o la Alcaldía.</p></div>`;
+  return `<div class="rapid" role="alert"><b>Datos de hace ${h > 48 ? Math.floor(h/24) + " días" : pct(h) + " horas"}</b><p>La revisión automática no se ha actualizado. Confirme la situación con el 911 o la Alcaldía.</p></div>`;
 }
 
 // ---------- Pronóstico de 10 días (barra = margen del modelo) ----------
