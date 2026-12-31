@@ -256,7 +256,11 @@ function renderFechas(){
 }
 function renderFuentes(){
   $("v-fuentes").innerHTML = `<h2>Fuentes y método</h2>
-  <h3>Novedades de la versión 6.1 (30 dic 2026)</h3>
+  <h3>Novedades de la versión 6.2 (31 dic 2026)</h3>
+  <ul><li>«Necesito ayuda», en Inicio: arma lo que debe decir al 911 (dónde está, cuántos son, hasta dónde llega el agua) y un mensaje con su ubicación para enviar por SMS o WhatsApp. La app no avisa al 911: hay que llamar.</li>
+  <li>«Los próximos 10 días» dice también hasta dónde podría llegar el río en el peor caso.</li>
+  <li>Dos avisos seguidos de lluvia fuerte se leen como uno solo.</li></ul>
+  <h3>Versión 6.1 (30 dic 2026)</h3>
   <ul><li>«Plan para esta noche»: cuando el INAMHI avisa de lluvias fuertes para la noche, Inicio muestra desde las 16h00 qué dejar listo antes de dormir, según su barrio, y permite enviarlo por WhatsApp.</li>
   <li>El aviso de lluvias dice si ya está vigente o cuánto falta para que empiece.</li>
   <li>«¿Dónde está mi albergue?» advierte que Google Maps no sabe qué calles tienen agua.</li></ul>

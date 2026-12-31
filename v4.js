@@ -83,16 +83,25 @@ function ventana(f){
   if (ini > fin) ini.setFullYear(ini.getFullYear()-1);
   return { ini, fin, desde: m[1], hasta: m[6] };
 }
+// Dos avisos seguidos de la misma lluvia y el mismo lugar (19h00 a 07h00 y 07h00 a 19h00) son uno solo para quien lo lee.
+const fuerza = f => /de moderadas a fuertes/i.test(f) ? "lluvias de moderadas a fuertes" : /lluvias? (muy )?(fuertes|intensas)/i.test(f) ? "lluvias fuertes" : "lluvias";
+const enBabahoyo = f => /Babahoyo/i.test(f) ? "Babahoyo" : "Los Ríos";
+function tramo(f){
+  let v = ventana(f); if (!v) return null;
+  const l = frasesLluvia().filter(x => x !== f && fuerza(x) === fuerza(f) && enBabahoyo(x) === enBabahoyo(f)).map(ventana).filter(Boolean);
+  for (let k = 0; k <= l.length; k++) for (const x of l) if (x.ini <= v.fin && x.fin >= v.ini) v = { ini: x.ini < v.ini ? x.ini : v.ini, desde: x.ini < v.ini ? x.desde : v.desde, fin: x.fin > v.fin ? x.fin : v.fin, hasta: x.fin > v.fin ? x.hasta : v.hasta };
+  return v;
+}
 function avisoLluvia(){
   const w = officialWarn(); if (!w.inamhi) return null;
   const fs = frasesLluvia();
-  const t = (fs.length ? fs : [w.frase]).slice(0,2).map(f => { const m = /hasta ((?:las \d{1,2}[h:]\d{2} )?(?:del? |el )?(?:\p{L}+ )?\d{1,2} de \p{L}+)/u.exec(f), v = ventana(f);
-    return `${/de moderadas a fuertes/i.test(f) ? "lluvias de moderadas a fuertes" : /lluvias? (muy )?(fuertes|intensas)/i.test(f) ? "lluvias fuertes" : "lluvias"} en ${/Babahoyo/i.test(f) ? "Babahoyo" : "Los Ríos"}${v && v.ini > new Date() ? ` desde ${v.desde}` : ""}${m ? ` hasta ${m[1]}` : ""}`; });
+  const t = [...new Set((fs.length ? fs : [w.frase]).map(f => { const m = /hasta ((?:las \d{1,2}[h:]\d{2} )?(?:del? |el )?(?:\p{L}+ )?\d{1,2} de \p{L}+)/u.exec(f), v = tramo(f), h = v ? v.hasta : m?.[1];
+    return `${fuerza(f)} en ${enBabahoyo(f)}${v && v.ini > new Date() ? ` desde ${v.desde}` : ""}${h ? ` hasta ${h}` : ""}`; }))].slice(0,2);
   return `El INAMHI prevé ${t.join(", y ")}.`;
 }
 // «Empieza a las 19h00 de hoy, en unas 2 horas» o «Vigente ahora, hasta las 07h00 del jueves 31 de diciembre».
 function estadoAviso(f){
-  const v = ventana(f), n = new Date(); if (!v) return "";
+  const v = tramo(f), n = new Date(); if (!v) return "";
   if (n >= v.ini) return `Vigente ahora, hasta ${v.hasta}`;
   const min = (v.ini - n) / 6e4, h = Math.round(min / 60), hoyMismo = v.ini.toDateString() === n.toDateString();
   return `Empieza a ${hoyMismo ? v.desde.replace(/ del? .*/, "") + " de hoy" : v.desde}${min < 60 ? ", en menos de 1 hora" : h <= 12 ? `, en ${h === 1 ? "cerca de 1 hora" : `unas ${h} horas`}` : ""}`;
@@ -142,9 +151,9 @@ function noche(){
   try {
     if (!officialWarn().inamhi) return null; const n = new Date(), h = n.getHours(); if (h < 16 && h >= 6) return null;
     const a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - (h < 6 ? 1 : 0), 19), b = new Date(a.getFullYear(), a.getMonth(), a.getDate()+1, 6);
-    const c = frasesLluvia().map(f => ({ f, v: ventana(f) })).filter(x => x.v && x.v.ini < b && x.v.fin > a && x.v.fin > n); if (!c.length) return null;
+    const c = frasesLluvia().map(f => ({ f, v: tramo(f) })).filter(x => x.v && x.v.ini < b && x.v.fin > a && x.v.fin > n); if (!c.length) return null;
     const x = c.find(y => /Babahoyo/i.test(y.f)) || c[0];
-    return { ...x, id: `${a.getFullYear()}-${a.getMonth()+1}-${a.getDate()}`, antes: n < x.v.ini, fuerza: /de moderadas a fuertes/i.test(x.f) ? "lluvias de moderadas a fuertes" : "lluvias fuertes", lugar: /Babahoyo/i.test(x.f) ? "Babahoyo" : "Los Ríos" };
+    return { ...x, id: `${a.getFullYear()}-${a.getMonth()+1}-${a.getDate()}`, antes: n < x.v.ini, fuerza: fuerza(x.f), lugar: enBabahoyo(x.f) };
   } catch(e) { return null; }
 }
 function pasosNoche(N, s){
@@ -297,6 +306,7 @@ function renderInicio(){
     <button data-ask="albergue">${ICO.alb}¿Dónde está mi albergue?</button>
     <a class="sos" href="tel:911">${ICO.tel}Llamar al 911</a>
   </div>
+  <button class="pedir" data-ay="abrir">${ICO.pin}<span><b>Necesito ayuda</b>Prepare qué decir al 911 y envíe su ubicación a su familia</span></button>
   <div id="wiz"></div>
   ${TTS ? `<button id="oir" class="oir"></button><div id="oirmsg" class="mute" role="status"></div>` : ""}
   <div id="lluv">${lluvia()}</div>
@@ -379,7 +389,7 @@ function escena(sm){
 
 // ---------- Íconos ----------
 const svg = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const ICO = { voz: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), parar: svg('<path d="M7 7h10v10H7z"/>'), casa: svg('<path d="M4 10.5 12 4l8 6.5V17H4z"/><path d="M10 17v-4h4v4M3 21c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/>'), via: svg('<path d="M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"/>'), tel: svg('<path d="M6.5 3.5 9 4l1.2 4-2 1.6a12 12 0 0 0 6.2 6.2l1.6-2 4 1.2.5 2.5c0 1.6-1.4 3-3 3C10.500 20 4 13.500 3.500 6.500c0-1.600 1.400-3 3-3z"/>'), alb: svg('<path d="M12 4 3 20h18z"/><path d="M12 11l-4 9M12 11l4 9"/>') };
+const ICO = { pin: svg('<path d="M12 21c4.500-5 7-8.300 7-11.500a7 7 0 0 0-14 0C5 12.700 7.500 16 12 21z"/><path d="M12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/>'), voz: svg('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), parar: svg('<path d="M7 7h10v10H7z"/>'), casa: svg('<path d="M4 10.5 12 4l8 6.5V17H4z"/><path d="M10 17v-4h4v4M3 21c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/>'), via: svg('<path d="M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"/>'), tel: svg('<path d="M6.5 3.5 9 4l1.2 4-2 1.6a12 12 0 0 0 6.2 6.2l1.6-2 4 1.2.5 2.5c0 1.6-1.4 3-3 3C10.500 20 4 13.500 3.500 6.500c0-1.600 1.400-3 3-3z"/>'), alb: svg('<path d="M12 4 3 20h18z"/><path d="M12 11l-4 9M12 11l4 9"/>') };
 
 // ---------- Aviso de datos viejos ----------
 function viejo(){
@@ -391,13 +401,15 @@ function viejo(){
 function dias10(){
   const C = B.C, e = B.est; if (!C || !e) return "";
   const qs = C.est.babahoyo.qs || C.est.babahoyo.q, lo = 5.4, hi = 8.2, X = v => Math.max(0, Math.min(100, (v-lo)/(hi-lo)*100));
-  const rows = C.dias.slice(e.i, e.i+10).map((d,j) => ({ d, j, h: qs[e.i+j] ? B.stageOf(qs[e.i+j]) : null })).filter(r => r.h != null);
+  const rows = C.dias.slice(e.i, e.i+10).map((d,j) => ({ d, j, h: qs[e.i+j] ? B.stageOf(qs[e.i+j]) : null, ag: (C.aguajes||[]).some(a => d >= a[0] && d <= a[1]) })).filter(r => r.h != null).map(r => ({ ...r, up: r.h + e.u + (r.ag ? (C.modelo_nivel.aguaje_m||0) : 0) }));
   const top = rows.reduce((a,b) => b.h > a.h ? b : a, rows[0]), last = rows[rows.length-1];
   const frase = top.j === 0 ? `El nivel estimado baja desde hoy: de ${fmt(rows[0].h)} a ${fmt(last.h)} m en ${rows.length} días.` : `El nivel estimado llega a su máximo el ${dia(top.d)}, con ${fmt(top.h)} m, y luego baja.`;
-  return `<h3>Los próximos 10 días</h3><p class="lead">${frase}</p>
-  <div class="d10" role="list">${rows.map(r => { const ag = (C.aguajes||[]).some(a => r.d >= a[0] && r.d <= a[1]), up = e.u + (ag ? (C.modelo_nivel.aguaje_m||0) : 0), [n,c] = [stageName(r.h), SEM[stageName(r.h)][1]];
-    return `<div role="listitem"><span class="dd">${r.j ? dia(r.d) : "Hoy"}${ag ? `<small>aguaje</small>` : ""}</span><span class="rg" aria-hidden="true"><i class="um" style="left:${X(7.1)}%"></i><i class="mg" style="left:${X(r.h-e.u)}%;width:${X(r.h+up)-X(r.h-e.u)}%"></i><i class="pt" style="left:${X(r.h)}%;background:${c}"></i></span><b>${fmt(r.h)} m</b><span class="et">${n}</span></div>`; }).join("")}</div>
-  <p class="mute">Punto: nivel estimado. Franja: margen del modelo (± ${fmt(e.u,1)} m, más en días de aguaje). Raya roja: umbral de peligro, 7,10 m. Es una estimación propia, no un pronóstico oficial.</p>`;
+  const pc = rows.reduce((a,b) => b.up > a.up + 0.005 ? b : a, rows[0]);
+  const peor = pc.up >= 7.1 ? ` Con el margen del modelo${pc.ag ? " y el aguaje" : ""}, en el peor caso podría llegar a ${fmt(pc.up)} m ${pc.j ? `el ${dia(pc.d)}` : "hoy"}, sobre el umbral de peligro de 7,10 m.` : "";
+  return `<h3>Los próximos 10 días</h3><p class="lead">${frase}${peor}</p>
+  <div class="d10" role="list">${rows.map(r => { const { ag, up } = r, [n,c] = [stageName(r.h), SEM[stageName(r.h)][1]];
+    return `<div role="listitem"><span class="dd">${r.j ? dia(r.d) : "Hoy"}${ag ? `<small>aguaje</small>` : ""}</span><span class="rg" aria-hidden="true"><i class="um" style="left:${X(7.1)}%"></i><i class="mg" style="left:${X(r.h-e.u)}%;width:${X(up)-X(r.h-e.u)}%"></i><i class="pt" style="left:${X(r.h)}%;background:${c}"></i></span><b>${fmt(r.h)} m</b><span class="et">${n}<small>hasta ${fmt(up)}</small></span></div>`; }).join("")}</div>
+  <p class="mute">Punto: nivel estimado. Franja y «hasta»: margen del modelo (± ${fmt(e.u,1)} m, más en días de aguaje). Raya roja: umbral de peligro, 7,10 m. Es una estimación propia, no un pronóstico oficial.</p>`;
 }
 const dia = d => new Date(d+"T12:00:00").toLocaleDateString("es-EC",{weekday:"short",day:"numeric"}).replace(/[.,]/g,"");
 
@@ -482,6 +494,66 @@ function abrirTarjeta(){
 }
 $("tarj").addEventListener("input", () => { LS.set("bbh_fam", JSON.stringify({ punto: $("tjp").value.trim(), tel: $("tjc").value.trim() })); const s = miSector(); if (s) $("tjwa").href = `https://wa.me/?text=${encodeURIComponent(textoTarjeta(s))}`; });
 document.addEventListener("click", e => { const b = e.target.closest("[data-tj]"); if (b) b.dataset.tj === "x" ? $("tarj").close() : abrirTarjeta(); });
+
+// ---------- Necesito ayuda: qué decir al 911 y mensaje con la ubicación (SMS o WhatsApp). La app no avisa a nadie por su cuenta. ----------
+const AY = document.body.appendChild(Object.assign(document.createElement("dialog"), { id: "ayu", tabIndex: -1 })); AY.setAttribute("aria-labelledby", "ayt");
+const CON = ["Niños","Adultos mayores","Una embarazada","Alguien que no puede caminar","Alguien herido o enfermo"], ALTO = ["No ha entrado","Al tobillo","A la rodilla","A la cintura","Más arriba"];
+let ay = { con: [], agua: "", n: "", gps: null }, vigia = null;
+const h24 = t => new Date(t).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit",hour12:false}).replace(":","h");
+const ayBarrio = () => ay.sid ? B.D.sect.find(x => String(x.id) === ay.sid) : null;
+const ayCoord = () => `${ay.gps.lat.toFixed(5)}, ${ay.gps.lon.toFixed(5)}`;
+function ayDatos(){
+  const s = ayBarrio(), dir = (LS.get("bbh_dir") || "").trim();
+  return [ [dir, s && `barrio ${s.name}`].filter(Boolean).join(", ") || (ay.gps ? "" : "falta su dirección o barrio"), ay.gps ? `Coordenadas ${ayCoord()}` : "",
+    ay.n ? `Somos ${ay.n} ${ay.n === "1" ? "persona" : "personas"}` : "", ay.con.length ? `Hay: ${ay.con.join(", ").toLowerCase()}` : "", ay.agua ? (ay.agua === ALTO[0] ? "El agua no ha entrado a la casa" : ay.agua === ALTO[4] ? "El agua pasa de la cintura" : `El agua llega ${ay.agua.toLowerCase()}`) : "" ];
+}
+function ayMsg(){
+  const [l, , ...r] = ayDatos();
+  return [`NECESITO AYUDA por inundación${ay.lejos ? "" : " en Babahoyo"}.`, l && !/^falta/.test(l) ? `Estoy en: ${l}.` : "", ay.gps ? `Mi ubicación a las ${h24(ay.gps.t)} (margen ${Math.round(ay.gps.m)} m): https://maps.google.com/?q=${ay.gps.lat.toFixed(5)},${ay.gps.lon.toFixed(5)}` : "", ...r.filter(Boolean).map(x => x + "."), "Llame al 911 y dé estos datos."].filter(Boolean).join("\n");
+}
+function ayPinta(){
+  const d = ayDatos(), g = ay.gps;
+  $("aydi").innerHTML = `<p>«Necesito rescate por inundación${ay.lejos ? "" : " en Babahoyo"}.»</p>` + d.filter(Boolean).map(x => `<p${/^falta/.test(x) ? ' class="falta"' : ""}>${esc(x[0].toUpperCase() + x.slice(1))}.</p>`).join("");
+  const m = encodeURIComponent(ayMsg()); $("aysms").href = `sms:?&body=${m}`; $("aywa").href = `https://wa.me/?text=${m}`;
+  if (g) $("aygm").textContent = `Ubicación tomada a las ${h24(g.t)}, con un margen de ${Math.round(g.m)} m.${g.m > 100 ? " Es poco precisa: escriba también su dirección." : ""}${Date.now() - g.t > 6e5 ? " Ya es vieja: tómela otra vez si se movió." : ""}`;
+}
+function ayGps(){
+  const b = $("aygps"), no = t => { b.disabled = false; $("aygm").textContent = t; };
+  if (!navigator.geolocation) return no("Este navegador no da la ubicación. Escriba su dirección y elija su barrio.");
+  b.disabled = true; $("aygm").textContent = "Buscando su ubicación. Sin internet puede tardar hasta un minuto; acérquese a una ventana.";
+  let mejor = null; const fin = () => { if (vigia == null) return; navigator.geolocation.clearWatch(vigia); vigia = null; clearTimeout(tope); b.disabled = false; b.textContent = "Tomar mi ubicación otra vez"; };
+  const tope = setTimeout(() => { fin(); if (!mejor) no("No se pudo tomar la ubicación. Escriba su dirección y elija su barrio."); }, 6e4);
+  vigia = navigator.geolocation.watchPosition(p => {
+    const c = p.coords; if (mejor && c.accuracy >= mejor.m) return;
+    mejor = ay.gps = { lat: c.latitude, lon: c.longitude, m: c.accuracy, t: p.timestamp || Date.now() };
+    const s = nearestSector(c.longitude, c.latitude), dk = km([s.lon,s.lat],[c.longitude,c.latitude]);
+    if (dk < 1) { ay.sid = String(s.id); $("aysel").value = ay.sid; } else if (dk > 4) { ay.sid = ""; $("aysel").value = ""; }
+    ay.lejos = dk > 15; ayPinta(); if (c.accuracy <= 25) fin();
+  }, e => { if (e.code === 3 && !mejor) return; fin(); if (!mejor) no(e.code === 1 ? "La ubicación está bloqueada aquí. Escriba su dirección y elija su barrio, o permita la ubicación en los ajustes del navegador." : "No se pudo tomar la ubicación. Escriba su dirección y elija su barrio."); }, { enableHighAccuracy: true, timeout: 55000, maximumAge: 0 });
+}
+function abrirAyuda(){
+  if (!B.D?.sect) return; ay.sid ??= LS.get("bbh_sector") || "";
+  AY.innerHTML = `<div class="ayh"><h2 id="ayt">Necesito ayuda</h2><button class="ayx" data-ay="x" aria-label="Cerrar">✕</button></div>
+  <div class="ayb"><a class="ay911" href="tel:911">${ICO.tel}Llamar al 911</a>
+  <p class="ayn"><b>Esta app no avisa al 911 ni a los bomberos.</b> Si hay peligro, llame ya. Llene lo demás solo si tiene tiempo.</p>
+  <h3>Lea esto al 911</h3><div id="aydi" class="aydi" aria-live="polite"></div>
+  <button class="wbtn" id="aygps" data-ay="gps">${ay.gps ? "Tomar mi ubicación otra vez" : "Agregar mi ubicación"}</button><p id="aygm" class="mute" role="status"></p>
+  <label for="aydir">Dirección o algo que se vea desde afuera</label><input id="aydir" maxlength="120" autocomplete="off" placeholder="Calle, color de la casa, qué hay al lado" value="${esc(LS.get("bbh_dir") || "")}">
+  <label for="aysel">Barrio</label><select id="aysel"><option value="">Elegir barrio</option>${sectorOptions(ay.sid)}</select>
+  <label for="aynum">Cuántas personas son</label><input id="aynum" type="number" inputmode="numeric" min="1" max="99" value="${esc(ay.n)}">
+  <fieldset><legend>Quiénes necesitan más ayuda</legend>${CON.map(x => `<label class="chk"><input type="checkbox" name="aycon" value="${x}" ${ay.con.includes(x)?"checked":""}><span>${x}</span></label>`).join("")}</fieldset>
+  <fieldset><legend>Hasta dónde llega el agua</legend>${ALTO.map(x => `<label class="chk"><input type="radio" name="ayagua" value="${x}" ${ay.agua === x?"checked":""}><span>${x}</span></label>`).join("")}</fieldset>
+  <h3>Avise a su familia o a un vecino</h3><a class="wbtn" id="aysms">Enviar por mensaje de texto (SMS)</a><a class="wbtn wa" id="aywa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+  <p class="mute">El SMS puede salir con poca señal y sin datos móviles. Usted elige a quién se envía.</p>
+  <h3>Mientras llega la ayuda</h3><ol class="steps"><li>Suban a lo más alto con salida al exterior. No se encierren en un tumbado sin salida.</li><li>No entren al agua ni toquen cables o aparatos mojados.</li><li>Háganse ver: linterna, silbato o una tela de color en la ventana.</li><li>Ahorren batería: bajen el brillo y usen el teléfono solo para pedir ayuda.</li></ol>
+  <p class="mute">Orientación de la app, no una orden oficial. Si el 911 indica otra cosa, haga eso. La dirección se guarda solo en este dispositivo y la ubicación no se guarda.</p></div>`;
+  ayPinta(); if (!AY.open) AY.showModal(); AY.scrollTop = 0; AY.focus();
+}
+AY.addEventListener("input", e => { const t = e.target;
+  if (t.id === "aydir") LS.set("bbh_dir", t.value.trim()); if (t.id === "aysel") ay.sid = t.value; if (t.id === "aynum") ay.n = /^[1-9]\d?$/.test(t.value) ? t.value : "";
+  if (t.name === "aycon") ay.con = [...AY.querySelectorAll("[name=aycon]:checked")].map(x => x.value); if (t.name === "ayagua") ay.agua = t.value; ayPinta(); });
+AY.addEventListener("close", () => { if (vigia != null) { navigator.geolocation.clearWatch(vigia); vigia = null; } });
+document.addEventListener("click", e => { const b = e.target.closest("[data-ay]"); if (!b) return; const k = b.dataset.ay; k === "x" ? AY.close() : k === "gps" ? ayGps() : abrirAyuda(); });
 
 // ---------- Qué cambió desde su última visita ----------
 function foto(){
