@@ -194,11 +194,22 @@ function repEdad(t){
   const cuando = dias === 0 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`;
   return { dias, cuando, hora, fecha: `${+m[3]} de ${m[4].toLowerCase()}`, txt: `${cuando === "hoy" ? "de hoy" : cuando === "ayer" ? `de ayer, ${+m[3]} de ${m[4].toLowerCase()}` : `del ${+m[3]} de ${m[4].toLowerCase()} (${cuando})`}${hora ? `, ${hora}` : ""}` };
 }
+// El reporte puede ser de días atrás y seguir publicado: «Seguía en la lista del ECU 911 el 1 de enero, 12h20». Eso dice cuándo se miró la lista, no cuándo se revisó la vía.
+function enLista(t){
+  const m = new RegExp(`segu(?:ía|ían) en la lista del ECU 911 el (\\d{1,2} de (?:${MESES.join("|")})(?:, \\d{1,2}h\\d{2})?)`, "iu").exec(t || ""), e = m && repEdad(m[1]); if (!e) return "";
+  return `Seguía en la lista del ECU 911 ${e.dias ? `el ${e.fecha}` : "hoy"}${e.hora ? ` a las ${e.hora}` : ""}.`;
+}
+// «el ECU 911 no cambia el dato de … desde el 30 de noviembre»: se avisa a la vista si pasó más de una semana.
+function datoQuieto(t){
+  const m = new RegExp(`no cambia el dato[^.]*? desde el (\\d{1,2} de (?:${MESES.join("|")}))`, "iu").exec(t || ""), e = m && repEdad(m[1]);
+  return e && e.dias > 7 ? `Ese dato del ECU 911 no cambia desde el ${e.fecha}: puede estar desactualizado.` : "";
+}
 // Línea con la fecha del reporte de una vía. Si no es de hoy, avisa que puede haber cambiado.
 function edadVia(s){
   if (!["ok","restringida","cerrada"].includes(s.k)) return "";
   if (!s.e) return `<div class="edad vieja">El reporte no indica su fecha. Confirme con el 911.</div>`;
-  return `<div class="edad ${s.e.dias ? "vieja" : ""}">Reporte ${esc(s.e.txt)}${s.e.dias ? ". Puede haber cambiado: confirme con el 911" : ""}.</div>`;
+  const q = datoQuieto(s.v?.detalle), l = [enLista(s.v?.detalle), q].filter(Boolean).join(" ");
+  return `<div class="edad ${s.e.dias || q ? "vieja" : ""}">Reporte ${esc(s.e.txt)}.${l ? ` <span class="lis">${esc(l)}</span>` : ""}${s.e.dias || q ? ` ${q ? "Confirme" : "Puede haber cambiado: confirme"} con el 911.` : ""}</div>`;
 }
 // Texto largo de un reporte: la primera frase a la vista y el resto plegado.
 function detalleVia(v){
@@ -218,7 +229,7 @@ function routeStatus(r, L = level){
 }
 function antesDeSalir(){
   const con = D.rutas.map(r=>routeStatus(r, hoyL())).filter(s=>["ok","restringida","cerrada"].includes(s.k)), hoy = con.filter(s=>s.e?.dias===0).length, ll = window.BBH?.avisoLluvia?.();
-  return `<div class="antes"><b>${!con.length ? "No hay reportes recientes de las vías" : hoy === con.length ? "Los reportes de abajo son de hoy" : hoy ? `Solo ${hoy} de ${con.length} vías con reporte tienen uno de hoy` : "Ningún reporte de vías es de hoy"}</b><p>${ll ? `${esc(ll)} El paso puede cambiar en pocas horas. ` : ""}Llame antes de salir.</p><a class="wbtn" href="tel:911">Llamar al 911</a></div>`;
+  return `<div class="antes"><b>${!con.length ? "No hay reportes recientes de las vías" : hoy === con.length ? "Los reportes de abajo son de hoy" : hoy ? `Solo ${hoy} de ${con.length} vías con reporte tienen uno de hoy` : "Ningún reporte de vías es de hoy"}</b><p>${ll ? `${esc(ll)} El paso puede cambiar en pocas horas. ` : ""}${con.some(s=>enLista(s.v?.detalle)) ? "Que un dato siga en la lista del ECU 911 no quiere decir que alguien haya revisado la vía ese día. " : ""}Llame antes de salir.</p><a class="wbtn" href="tel:911">Llamar al 911</a></div>`;
 }
 function renderSalidas(){
   $("v-salidas").innerHTML = `<h2>Salidas de la ciudad</h2>${simBanner()}${antesDeSalir()}<p class="mute">Estado según el último análisis y el nivel del río elegido. Ruta calculada desde el parque central por la red vial.</p>` +
@@ -256,7 +267,10 @@ function renderFechas(){
 }
 function renderFuentes(){
   $("v-fuentes").innerHTML = `<h2>Fuentes y método</h2>
-  <h3>Novedades de la versión 6.4 (1 ene 2027)</h3>
+  <h3>Novedades de la versión 6.5 (1 ene 2027)</h3>
+  <ul><li>Cada vía separa la fecha del dato de la última vez que se vio en la lista del ECU 911. Antes, un dato de hace días o semanas podía aparecer como «de hoy» solo porque seguía publicado.</li>
+  <li>Si el ECU 911 no cambia un dato desde hace más de una semana, la app avisa que puede estar desactualizado.</li></ul>
+  <h3>Versión 6.4 (1 ene 2027)</h3>
   <ul><li>Cuando termina el último aviso de lluvia que tiene la app, Inicio, «Mi barrio», la voz y los mensajes de WhatsApp lo dicen, con un enlace al pronóstico del INAMHI. Antes el aviso desaparecía y podía parecer que no iba a llover.</li>
   <li>Si la app queda abierta, el semáforo y «Mi barrio» cambian a la hora en que empieza o termina un aviso.</li></ul>
   <h3>Versión 6.3 (31 dic 2026)</h3>
@@ -413,7 +427,7 @@ function addRaster(id, visible){
 const PROMPT = () => `Eres el analista de una app pública de contingencia ante inundaciones para Babahoyo (provincia de Los Ríos, Ecuador) durante El Niño 2026-2027. Hoy es ${new Date().toLocaleDateString("es-EC",{day:"numeric",month:"long",year:"numeric"})}. Busca en la web los datos MÁS RECIENTES, priorizando fuentes oficiales: EMSABA EP y Alcaldía de Babahoyo (nivel del río Babahoyo en metros de su regla), COE cantonal y provincial, Secretaría Nacional de Gestión de Riesgos (alertas y SitRep), INAMHI (pronóstico de lluvia de las próximas 72 horas para Los Ríos), ERFEN e INOCAR (estado de El Niño y aguajes), MTOP y ECU 911 (estado de vías), y prensa ecuatoriana (El Universo, El Comercio, Primicias, Expreso, La Hora Los Ríos, Radio Pichincha). No inventes: si un dato no aparece, usa null o "desconocido". Umbrales de referencia: 7,10 m peligro, 7,40 m referencia municipal. Las salidas son: "sur" (Troncal hacia Jujan y Guayaquil), "sureste" (vía a Mata de Cacao), "norte" (hacia Ventanas y Quevedo), "este" (vía a Montalvo, Guaranda, Ambato), "noroeste" (vía rural hacia Baba y Vinces).
 Responde SOLO con un objeto JSON con esta forma exacta:
 {"nivel_rio":{"valor_m":number|null,"fecha":"AAAA-MM-DD HH:MM","fuente":string,"url":string},"tendencia":"sube"|"estable"|"baja"|"desconocida","alerta":{"color":"verde"|"amarilla"|"naranja"|"roja","ambito":string,"fuente":string,"url":string},"lluvia_72h_mm":{"valor":number|null,"fuente":string},"enso":{"fase":string,"resumen":string,"url":string},"marea":{"aguaje_desde":"AAAA-MM-DD","aguaje_hasta":"AAAA-MM-DD"},"pico_estimado":{"desde":"AAAA-MM-DD","hasta":"AAAA-MM-DD","razon":string},"vias":[{"id":"sur"|"sureste"|"norte"|"este"|"noroeste","estado":"habilitada"|"restringida"|"cerrada"|"desconocido","detalle":string,"url":string}],"albergues":[{"nombre":string,"estado":string,"url":string}],"noticias":[{"titulo":string,"fecha":"AAAA-MM-DD","medio":string,"url":string}],"resumen":string}
-En "detalle" de cada vía, la primera frase dice el estado y la fecha y hora del reporte con esta forma: "28 de diciembre, 11h00". En "albergues", el "estado" empieza por "CERRADO" si está cerrado, o contiene la palabra "abierto" si está abierto, con la fecha del reporte. "resumen" en 2 o 3 frases simples para la ciudadanía. Máximo 6 noticias, todas de los últimos 10 días si existen.`;
+En "detalle" de cada vía, la primera frase dice el estado y la fecha y hora del reporte con esta forma: "28 de diciembre, 11h00". Esa fecha es la del dato, no la de su consulta; si el dato es anterior y sigue publicado, agregue como segunda frase "Seguía en la lista del ECU 911 el 1 de enero, 12h20" con la fecha de la consulta. En "albergues", el "estado" empieza por "CERRADO" si está cerrado, o contiene la palabra "abierto" si está abierto, con la fecha del reporte. "resumen" en 2 o 3 frases simples para la ciudadanía. Máximo 6 noticias, todas de los últimos 10 días si existen.`;
 function mergeLive(j){
   const o = structuredClone(S);
   o.fecha_consulta = new Date().toISOString();
