@@ -53,9 +53,17 @@ function vencida(f){
   if (d - n > 180*DAY) d.setFullYear(d.getFullYear()-1); else if (n - d > 180*DAY) d.setFullYear(d.getFullYear()+1);
   return d < n;
 }
+// Un pronóstico sin «hasta» («más lluvia en la tarde y la noche del viernes 1 de enero») deja de valer al terminar ese día.
+function pasada(f){
+  if (vencida(f)) return true; if (/hasta (?:las|el) /i.test(f)) return false;
+  const l = [...f.matchAll(new RegExp(`(?:madrugada|mañana|tarde|noche|día) del (?:\\p{L}+ )?(\\d{1,2}) de (${MES.join("|")})`, "giu"))].pop(); return !!l && vencida(`hasta el ${l[1]} de ${l[2]}`);
+}
+const PRON = "https://servicios.inamhi.gob.ec/pronostico/";
 // Aviso de lluvias del INAMHI en Inicio: solo mientras está vigente. Sin aviso, muestra el pronóstico como texto normal.
 function lluvia(){
-  const S = B.S, t = (S.lluvia_72h_mm?.fuente || "").split(/(?<=\.)\s+/).filter(f => !vencida(f) && !/^No se encontró/i.test(f)).join(" "), w = officialWarn(); if (!t || /^sin dato/i.test(t) || (daysAgo(S.fecha_consulta) ?? 9) > 2) return "";
+  const S = B.S, t = (S.lluvia_72h_mm?.fuente || "").split(/(?<=\.)\s+/).filter(f => !pasada(f) && !/^No se encontró/i.test(f)).join(" "), w = officialWarn(), V = avisoVencido();
+  if (V) return `<div class="av fin" role="status"><b>El último aviso de lluvia ya terminó</b><p>El aviso del INAMHI que tiene la app regía ${esc(V.hasta)}. ${SIN_AVISO}</p>${t && (daysAgo(S.fecha_consulta) ?? 9) <= 2 ? `<p>${esc(t)}</p>` : ""}${nocheHora() ? "<p><b>Antes de dormir:</b> cargue el celular y deje la mochila, los documentos y una linterna junto a la puerta.</p>" : ""}<p>${link(PRON, "Ver el pronóstico del INAMHI")}</p></div>`;
+  if (!t || /^sin dato/i.test(t) || (daysAgo(S.fecha_consulta) ?? 9) > 2) return "";
   if (!w.inamhi) return `<div class="av" style="border-width:1px"><b>Lluvia prevista</b><p>${esc(t)}</p></div>`;
   const f = w.frase.trim().replace(/\.$/, ""), i = t.indexOf(f), rest = i < 0 ? "" : (t.slice(0,i) + t.slice(i+f.length)).replace(/^[.\s]+/, "").replace(/\s+\.$/, "").replace(/\.\s+\.\s/g, ". ");
   // La fuente enlazada es la de ese aviso: si la frase trae número («N.º 95»), la noticia debe traer el mismo.
@@ -73,7 +81,16 @@ function officialWarn(){
   return { inamhi: !!frase, frase, color, nac: /nacional/i.test(a.ambito||""), oficial: !/propia/i.test(a.ambito||"") && ["roja","naranja","amarilla"].includes(color) };
 }
 // Aviso de lluvia vigente, en una frase. El modelo de la app solo mira el río: con lluvia fuerte las calles se anegan aunque el río no llegue.
-const frasesLluvia = () => (B.S.lluvia_72h_mm?.fuente || "").split(/\.\s+/).filter(f => /INAMHI/i.test(f) && /(Babahoyo|Los Ríos)/i.test(f) && /(advertencia|lluvias? (muy )?(fuertes|intensas)|tormentas)/i.test(f) && !/(no nombra a Babahoyo|sin advertencia|ya no|finaliz)/i.test(f) && !vencida(f));
+const frasesLluvia = (fin = false) => (B.S.lluvia_72h_mm?.fuente || "").split(/\.\s+/).filter(f => /INAMHI/i.test(f) && /(Babahoyo|Los Ríos)/i.test(f) && /(advertencia|lluvias? (muy )?(fuertes|intensas)|tormentas)/i.test(f) && !/(no nombra a Babahoyo|sin advertencia|ya no|finaliz)/i.test(f) && vencida(f) === fin);
+// Sin aviso vigente, el último que terminó. Que la app no tenga un aviso no significa que no lloverá: puede haber uno más nuevo que la última revisión.
+const SIN_AVISO = "Puede haber uno nuevo que la app todavía no tiene: no dé por hecho que no va a llover.";
+const nocheHora = () => { const h = new Date().getHours(); return h >= 16 || h < 6; };
+function avisoVencido(){
+  if (officialWarn().inamhi) return null;
+  const v = frasesLluvia(true).map(ventana).filter(Boolean).sort((a,b) => b.fin - a.fin)[0]; if (!v) return null;
+  return { fin: v.fin, hasta: `hasta ${v.hasta}` };
+}
+B.lluviaVencida = () => { try { const V = B.S?.nivel_rio && avisoVencido(); return V ? `El último aviso de lluvia del INAMHI que tiene la app regía ${V.hasta}. ${SIN_AVISO}` : null; } catch(e) { return null; } };
 // Inicio y fin de un aviso: «desde las 19h00 del miércoles 30 hasta las 07h00 del jueves 31 de diciembre». null si la frase no trae las dos horas.
 function ventana(f){
   const m = new RegExp(`desde (las (\\d{1,2})[h:](\\d{2})(?: del? (?:\\p{L}+ )?(\\d{1,2})(?: de (${MES.join("|")}))?)?) hasta (las (\\d{1,2})[h:](\\d{2}) del? (?:\\p{L}+ )?(\\d{1,2}) de (${MES.join("|")}))`, "iu").exec(f); if (!m) return null;
@@ -125,7 +142,7 @@ function semaforo(){
   return { st, sem: SEM[st], H, why, lo, plain, rio };
 }
 const PLAIN = {
-  Normal: "El río está dentro de su cauce y no hay avisos de lluvia fuerte vigentes. Es buen momento para prepararse.",
+  Normal: "El río está dentro de su cauce, según los últimos datos, y la app no tiene un aviso de lluvia fuerte vigente. Es buen momento para prepararse.",
   Vigilancia: "El río está alto y el agua puede entrar en los sectores más bajos junto a la orilla. Prepárese y esté atento.",
   Alerta: "El agua entra en calles y casas de varios barrios bajos. Prepare la salida de su familia.",
   Peligro: "Muchos barrios con agua dentro de las casas. Si su sector se moja, salga hacia un albergue.",
@@ -179,8 +196,10 @@ function renderNoche(){
 }
 document.addEventListener("change", e => { const b = e.target.closest?.("[data-noc]"), N = b && noche(); if (!N) return; const k = new Set(hechosNoche(N)); b.checked ? k.add(+b.dataset.noc) : k.delete(+b.dataset.noc); LS.set("bbh_noche", JSON.stringify({ id: N.id, k: [...k] })); });
 // Con la app abierta, el aviso y el plan siguen la hora: «empieza en…», «vigente ahora», y se quitan al terminar.
-let sello = "";
-const alDia = () => { if (document.hidden || !$("lluv") || !B.S?.nivel_rio || !B.D?.sect) return; const h = lluvia(), N = noche(), k = h + (N ? N.id + N.antes : ""); if (k !== sello) { sello = k; $("lluv").innerHTML = h; renderNoche(); renderHacer(); } };
+let sello = "", rige = null;
+const alDia = () => { if (document.hidden || !$("lluv") || !B.S?.nivel_rio || !B.D?.sect) return; const a = `${avisoLluvia()}|${B.lluviaVencida()}`, ocupado = document.querySelector("dialog[open]") || /^(SELECT|INPUT)$/.test(document.activeElement?.tagName || "") && $("v-inicio").contains(document.activeElement);
+  if (rige !== null && a !== rige && !ocupado) renderInicio(); if (!ocupado || rige === null) rige = a;
+  const h = lluvia(), N = noche(), k = h + (N ? N.id + N.antes : ""); if (k !== sello) { sello = k; $("lluv").innerHTML = h; renderNoche(); renderHacer(); } };
 setInterval(alDia, 6e4); document.addEventListener("visibilitychange", alDia);
 
 // ---------- Escuchar: lee en voz alta lo esencial ----------
@@ -190,7 +209,7 @@ const hablado = t => t.replace(/ \((?:vía|vea) [^)]*\)/g,"").replace(/ \/ /g,",
 function textoVoz(){
   const sm = semaforo(), w = officialWarn(), s = miSector(), H = sm.H, out = [`Hoy en Babahoyo. Semáforo ${sm.sem[0].toLowerCase()}: ${sm.st}.`, sm.plain, `Nivel del río, ${H.txt}: ${fmt(H.h)} m${H.src === "estimado" ? `, con un margen de ${fmt(H.u,1)} m` : ""}.`];
   if ((Date.now() - new Date(B.S.fecha_consulta)) / 36e5 > 20) out.unshift("Atención: estos datos no se han actualizado. Confirme con el 911.");
-  if (w.inamhi) out.push(w.frase.trim().replace(/\.?$/, "."));
+  if (w.inamhi) out.push(w.frase.trim().replace(/\.?$/, ".")); else if (B.lluviaVencida()) out.push(B.lluviaVencida());
   if (s) { const r = resumenBarrio(s);
     out.push(`Su barrio, ${s.name}: ${r.v[0].toLowerCase()}.`, ...(r.of ? [`Reporte oficial: ${r.of.txt.replace(/ \(.*$/,"")}, según la Secretaría de Gestión de Riesgos.`] : []), ...(r.ll ? [SOLO_RIO] : []), r.alb.shut ? "No hay un albergue abierto confirmado. Llame al 911." : `Albergue ${r.alb.open ? "abierto según el último reporte" : "sin confirmar"}: ${r.alb.a.n}, a ${fmt(r.alb.d,1)} km. Confirme el cupo antes de ir.`,
       r.sal ? `Salida: ${r.sal.r.name}. ${r.sal.st.k === "ok" ? "Habilitada" : "Paso restringido"}, según ${r.sal.st.e ? `el reporte ${r.sal.st.e.txt}` : "un reporte sin fecha"}.${r.sal.st.e?.dias === 0 ? "" : " Puede haber cambiado: confirme con el 911."}` : "Ninguna salida tiene paso confirmado."); }
@@ -417,15 +436,15 @@ const dia = d => new Date(d+"T12:00:00").toLocaleDateString("es-EC",{weekday:"sh
 // ---------- Mi barrio ----------
 const pickAlb = al => al.find(x => x.open && x.safe) || al.find(x => x.open) || al.find(x => !x.shut && x.safe) || al.find(x => !x.shut) || al[0];
 function resumenBarrio(s){
-  const H = hoy(), worst = H.h + H.u, p = B.sectorPct(s, H.h), pw = B.sectorPct(s, worst), unc = (s.low||0) >= 0.5, ll = avisoLluvia(), of = oficialEn(s);
+  const H = hoy(), worst = H.h + H.u, p = B.sectorPct(s, H.h), pw = B.sectorPct(s, worst), unc = (s.low||0) >= 0.5, ll = avisoLluvia(), lv = B.lluviaVencida(), of = oficialEn(s);
   const v = of?.des ? ["El río está desbordado en este barrio","#C93A50"] : p >= 10 ? ["Hay riesgo hoy","#C93A50"] : unc ? ["Zona baja: dato incierto","#5B7383"] : pw >= 10 ? ["Puede mojarse hoy","#C9551A"] : ll ? ["El río no llega hoy, según el modelo; cuidado con la lluvia","#8A5A00"] : ["Sin agua del río hoy, según el modelo","#23805B"];
   const alb = pickAlb(B.D.lug.albergues.map(a => ({ a, d: km([s.lon,s.lat],[a.lon,a.lat]), shut: B.albClosed(a), open: B.albOpen(a), safe: a.u > worst+0.3 })).sort((x,y)=>x.d-y.d));
   const via = B.D.rutas.map(r => ({ r, st: B.routeStatus(r, hoy().h), d: routeKm(s, r) })).sort((a,b)=>a.d-b.d), sal = via.find(x=>x.st.k==="ok") || via.find(x=>x.st.k==="restringida");
-  return { H, worst, p, pw, unc, v, alb, sal, ll, of };
+  return { H, worst, p, pw, unc, v, alb, sal, ll, lv, of };
 }
 function msgBarrio(s){
   const r = resumenBarrio(s);
-  return `${s.name}, Babahoyo (${new Date().toLocaleDateString("es-EC",{day:"numeric",month:"long"})}): ${r.v[0].toLowerCase()}. ${r.of ? `Reporte oficial: ${r.of.txt}. ` : ""}Río ${r.H.src === "estimado" ? "estimado" : "reportado"} en ${fmt(r.H.h)} m, con margen de ${fmt(r.H.u,r.H.u<0.1?2:1)} m. ` + (r.ll ? `${r.ll} Las calles pueden anegarse por la lluvia aunque el río no llegue. ` : "")
+  return `${s.name}, Babahoyo (${new Date().toLocaleDateString("es-EC",{day:"numeric",month:"long"})}): ${r.v[0].toLowerCase()}. ${r.of ? `Reporte oficial: ${r.of.txt}. ` : ""}Río ${r.H.src === "estimado" ? "estimado" : "reportado"} en ${fmt(r.H.h)} m, con margen de ${fmt(r.H.u,r.H.u<0.1?2:1)} m. ` + (r.ll ? `${r.ll} Las calles pueden anegarse por la lluvia aunque el río no llegue. ` : r.lv ? `${r.lv} ` : "")
     + (r.alb.shut ? "No hay albergue abierto confirmado: llamar al 911. " : `Albergue ${r.alb.open ? "abierto según el último reporte" : "sin confirmar"}: ${r.alb.a.n}. `)
     + (r.sal ? `${r.sal.r.name}: ${r.sal.st.k === "ok" ? "habilitada" : "paso restringido"}, ${r.sal.st.e ? `reporte ${r.sal.st.e.txt}` : "reporte sin fecha"}${r.sal.st.e?.dias === 0 ? "" : "; confirmar antes con el 911"}. ` : "Sin salida con paso confirmado. ") + "Emergencias: 911.";
 }
@@ -437,7 +456,7 @@ function renderMio(){
   const r = resumenBarrio(s);
   el.innerHTML = `<div class="mio" style="--c:${r.v[1]}"><div class="mh"><b class="mt">${esc(s.name)}</b><button class="lnk" data-go="cambiar">Cambiar</button></div>
     <div class="mv">${esc(r.v[0])}</div>
-    <dl>${r.of ? `<dt>Reporte oficial</dt><dd>${esc(r.of.txt)}. ${link(B.C.sngr_url,"Ver el reporte")}</dd>` : ""}${r.ll ? `<dt>Lluvia</dt><dd>Hay un aviso vigente del INAMHI <span class="ll">${SOLO_RIO}</span></dd>` : ""}<dt>Edificios con agua del río</dt><dd>${r.unc ? `${pct(r.p)} % hoy de los que se pueden evaluar. El ${pct(s.low*100)} % del barrio está en zona baja y no se puede estimar: pregunte al Municipio si su calle se anega.` : `${pct(r.p)} % hoy; ${pct(r.pw)} % en el peor caso del margen`}</dd>
+    <dl>${r.of ? `<dt>Reporte oficial</dt><dd>${esc(r.of.txt)}. ${link(B.C.sngr_url,"Ver el reporte")}</dd>` : ""}${r.ll ? `<dt>Lluvia</dt><dd>Hay un aviso vigente del INAMHI <span class="ll">${SOLO_RIO}</span></dd>` : r.lv ? `<dt>Lluvia</dt><dd>La app no tiene un aviso vigente <span class="ll">El último regía ${esc(avisoVencido().hasta)}. Puede haber uno nuevo: no dé por hecho que no va a llover.</span></dd>` : ""}<dt>Edificios con agua del río</dt><dd>${r.unc ? `${pct(r.p)} % hoy de los que se pueden evaluar. El ${pct(s.low*100)} % del barrio está en zona baja y no se puede estimar: pregunte al Municipio si su calle se anega.` : `${pct(r.p)} % hoy; ${pct(r.pw)} % en el peor caso del margen`}</dd>
     <dt>Albergue</dt><dd>${r.alb.shut ? `Ninguno abierto confirmado. Llame al 911.` : `${esc(r.alb.a.n)}, a ${fmt(r.alb.d,1)} km. ${r.alb.open ? "Abierto según el último reporte" : "Sin confirmar"}`}</dd>
     <dt>Salida</dt><dd>${r.sal ? `${esc(r.sal.r.name)}. ${esc(r.sal.st.t)}${B.edadVia(r.sal.st)}` : "Ninguna con paso confirmado"}</dd></dl>
     <div class="mb"><button class="wbtn" data-go="sim" data-sid="${s.id}">Ver en el mapa 3D</button><a class="wbtn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msgBarrio(s))}">Avisar por WhatsApp</a></div><button class="wbtn tjo" data-tj="abrir">Tarjeta de emergencia para guardar sin internet</button></div>`;

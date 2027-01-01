@@ -90,7 +90,7 @@ function shareText(){
   const nr = S.nivel_rio || {};
   return `Babahoyo frente a El Niño. Situación del ${new Date().toLocaleDateString("es-EC",{day:"numeric",month:"long"})}. Última lectura publicada del río: ${fmt(nr.valor_m)} m (${fdate(nr.fecha)}${window.BBH?.pubOk?.(nr) === false ? ", de prensa, sin confirmar por Emsaba" : ""}). `
     + (window.BBH?.est ? `Estimado hoy por modelo: ${fmt(BBH.est.h)} m ± ${fmt(BBH.est.u,1)}. ` : "")
-    + (window.BBH?.avisoLluvia?.() ? BBH.avisoLluvia() + " " : "") + `Etapa: ${st}. Qué significa: ${m} Emergencias: 911.`;
+    + (window.BBH?.avisoLluvia?.() ? BBH.avisoLluvia() + " " : window.BBH?.lluviaVencida?.() ? BBH.lluviaVencida() + " " : "") + `Etapa: ${st}. Qué significa: ${m} Emergencias: 911.`;
 }
 // El marco de Claude no permite el menú de compartir ni window.open: se usa un enlace normal y un botón Copiar.
 document.addEventListener("click", async e => {
@@ -165,7 +165,7 @@ function renderSecDetail(s){
   const L10 = Math.max(6, s.u10), L50 = s.u50;
   $("secdetail").innerHTML = `<div class="item" style="border-color:var(--pink);cursor:default">
     <h2>${esc(s.name)}</h2>
-    ${window.BBH?.oficialEn?.(s) ? `<p><b>Reporte oficial:</b> ${esc(BBH.oficialEn(s).txt)}.</p>` : ""}<p><b>${Math.round(p)} %</b> de sus edificios evaluables tendrían agua del río con un nivel de ${fmt(level)} m.</p>${window.BBH?.avisoLluvia?.() ? `<p><b>Lluvia:</b> ${esc(BBH.avisoLluvia())} Este porcentaje no la cuenta: las calles pueden anegarse aunque el río no llegue.</p>` : ""}
+    ${window.BBH?.oficialEn?.(s) ? `<p><b>Reporte oficial:</b> ${esc(BBH.oficialEn(s).txt)}.</p>` : ""}<p><b>${Math.round(p)} %</b> de sus edificios evaluables tendrían agua del río con un nivel de ${fmt(level)} m.</p>${window.BBH?.avisoLluvia?.() ? `<p><b>Lluvia:</b> ${esc(BBH.avisoLluvia())} Este porcentaje no la cuenta: las calles pueden anegarse aunque el río no llegue.</p>` : window.BBH?.lluviaVencida?.() ? `<p><b>Lluvia:</b> ${esc(BBH.lluviaVencida())} Este porcentaje solo cuenta el agua del río.</p>` : ""}
     <ul class="steps">
       ${s.u10>9?"":`<li>Las primeras casas se mojan con el río a <b>${fmt(L10)} m</b>.</li>
       <li>La mitad del sector se moja con el río a <b>${L50>9?"más de 9":fmt(L50)} m</b>.</li>`}
@@ -256,7 +256,10 @@ function renderFechas(){
 }
 function renderFuentes(){
   $("v-fuentes").innerHTML = `<h2>Fuentes y método</h2>
-  <h3>Novedades de la versión 6.3 (31 dic 2026)</h3>
+  <h3>Novedades de la versión 6.4 (1 ene 2027)</h3>
+  <ul><li>Cuando termina el último aviso de lluvia que tiene la app, Inicio, «Mi barrio», la voz y los mensajes de WhatsApp lo dicen, con un enlace al pronóstico del INAMHI. Antes el aviso desaparecía y podía parecer que no iba a llover.</li>
+  <li>Si la app queda abierta, el semáforo y «Mi barrio» cambian a la hora en que empieza o termina un aviso.</li></ul>
+  <h3>Versión 6.3 (31 dic 2026)</h3>
   <ul><li>«¿Qué hago si…?», en Inicio: pasos cortos para nueve casos (entra agua a la casa, carro atrapado, cable caído, serpiente, ahogado, agua segura, diarrea, fiebre y limpieza), con lo que no se debe hacer y sus fuentes de salud y emergencias. Funciona sin internet una vez cargada la app.</li>
   <li>El consejo de cortar la luz aclara que solo se hace con el piso y las manos secos.</li></ul>
   <h3>Versión 6.2 (31 dic 2026)</h3>
