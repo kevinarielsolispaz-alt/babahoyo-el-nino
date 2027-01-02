@@ -47,12 +47,20 @@ function riverRising(){
 }
 // "… hasta las 16h00 del viernes 1 de enero": true si esa fecha ya pasó.
 const MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-function vencida(f){
-  const m = new RegExp(`hasta (?:las (\\d{1,2})[h:](\\d{2}) )?(?:del? |el )?(?:\\p{L}+ )?(\\d{1,2}) de (${MES.join("|")})`, "iu").exec(f); if (!m) return false;
-  const n = new Date(), d = new Date(n.getFullYear(), MES.indexOf(m[4].toLowerCase()), +m[3], m[1] ? +m[1] : 23, m[2] ? +m[2] : 59);
-  if (d - n > 180*DAY) d.setFullYear(d.getFullYear()-1); else if (n - d > 180*DAY) d.setFullYear(d.getFullYear()+1);
-  return d < n;
+// Muchas notas de prensa no dan la hora: «la noche del viernes 1 y la madrugada del sábado 2 de enero». Horas que toma la app para cada parte del día; en pantalla queda el texto original, sin hora inventada.
+const PARTE = { madrugada:[0,7], mañana:[7,12], tarde:[12,19], noche:[19,24] }, PT = Object.keys(PARTE).join("|"), MS = MES.join("|");
+const cerca = (mes, d, h, mi) => { const n = new Date(), x = new Date(n.getFullYear(), MES.indexOf(mes.toLowerCase()), d, h, mi); if (x - n > 180*DAY) x.setFullYear(x.getFullYear()-1); else if (n - x > 180*DAY) x.setFullYear(x.getFullYear()+1); return x; };
+// Cuándo termina un aviso y cómo decirlo. null si la frase no trae fecha de fin.
+function finDe(f){
+  const q = (re, fl = "iu") => new RegExp(re, fl), F = `((?:\\p{L}+ )?(\\d{1,2}) de (${MS}))`; let m;
+  if (m = q(`hasta (las (\\d{1,2})[h:](\\d{2}) (?:del? |el )?${F})`).exec(f)) return { fin: cerca(m[6], +m[5], +m[2], +m[3]), hasta: m[1] };
+  const porParte = (p, txt, d, mes) => ({ fin: cerca(mes, +d, PARTE[p.toLowerCase()][1], 0), hasta: `la ${p.toLowerCase()} del ${txt}` });
+  if (m = q(`hasta (?:del? |el )?${F}(?:,? (?:en|por|de) la (${PT}))?`).exec(f)) return m[4] ? porParte(m[4], m[1], m[2], m[3]) : { fin: cerca(m[3], +m[2], 23, 59), hasta: `el ${m[1]}` };
+  if (m = q(`hasta la (${PT}) del? ${F}`).exec(f)) return porParte(m[1], m[2], m[3], m[4]);
+  if (/hasta (?:las|el|la) /i.test(f)) return null;
+  m = [...f.matchAll(q(`(${PT}) del? ${F}`, "giu"))].pop(); return m ? porParte(m[1], m[2], m[3], m[4]) : null;
 }
+const vencida = f => { const v = finDe(f); return !!v && v.fin < new Date(); };
 // Un pronóstico sin «hasta» («más lluvia en la tarde y la noche del viernes 1 de enero») deja de valer al terminar ese día.
 function pasada(f){
   if (vencida(f)) return true; if (/hasta (?:las|el) /i.test(f)) return false;
@@ -62,7 +70,7 @@ const PRON = "https://servicios.inamhi.gob.ec/pronostico/";
 // Aviso de lluvias del INAMHI en Inicio: solo mientras está vigente. Sin aviso, muestra el pronóstico como texto normal.
 function lluvia(){
   const S = B.S, t = (S.lluvia_72h_mm?.fuente || "").split(/(?<=\.)\s+/).filter(f => !pasada(f) && !/^No se encontró/i.test(f)).join(" "), w = officialWarn(), V = avisoVencido();
-  if (V) return `<div class="av fin" role="status"><b>El último aviso de lluvia ya terminó</b><p>El aviso del INAMHI que tiene la app regía ${esc(V.hasta)}. ${SIN_AVISO}</p>${t && (daysAgo(S.fecha_consulta) ?? 9) <= 2 ? `<p>${esc(t)}</p>` : ""}${nocheHora() ? "<p><b>Antes de dormir:</b> cargue el celular y deje la mochila, los documentos y una linterna junto a la puerta.</p>" : ""}<p>${link(PRON, "Ver el pronóstico del INAMHI")}</p></div>`;
+  if (V) return `<div class="av fin" role="status"><b>El último aviso de lluvia ya terminó</b><p>El aviso del INAMHI que tiene la app regía ${esc(V.hasta)}. ${SIN_AVISO}</p>${V.reciente ? "<p><b>Antes de salir:</b> si llovió fuerte, puede quedar agua en las calles bajas. Mire su calle y no cruce agua en movimiento.</p>" : ""}${t && (daysAgo(S.fecha_consulta) ?? 9) <= 2 ? `<p>${esc(t)}</p>` : ""}${nocheHora() ? "<p><b>Antes de dormir:</b> cargue el celular y deje la mochila, los documentos y una linterna junto a la puerta.</p>" : ""}<p>${link(PRON, "Ver el pronóstico del INAMHI")}</p></div>`;
   if (!t || /^sin dato/i.test(t) || (daysAgo(S.fecha_consulta) ?? 9) > 2) return "";
   if (!w.inamhi) return `<div class="av" style="border-width:1px"><b>Lluvia prevista</b><p>${esc(t)}</p></div>`;
   const f = w.frase.trim().replace(/\.$/, ""), i = t.indexOf(f), rest = i < 0 ? "" : (t.slice(0,i) + t.slice(i+f.length)).replace(/^[.\s]+/, "").replace(/\s+\.$/, "").replace(/\.\s+\.\s/g, ". ");
@@ -87,18 +95,18 @@ const SIN_AVISO = "Puede haber uno nuevo que la app todavía no tiene: no dé po
 const nocheHora = () => { const h = new Date().getHours(); return h >= 16 || h < 6; };
 function avisoVencido(){
   if (officialWarn().inamhi) return null;
-  const v = frasesLluvia(true).map(ventana).filter(Boolean).sort((a,b) => b.fin - a.fin)[0]; if (!v) return null;
-  return { fin: v.fin, hasta: `hasta ${v.hasta}` };
+  const v = frasesLluvia(true).map(finDe).filter(Boolean).sort((a,b) => b.fin - a.fin)[0]; if (!v) return null;
+  return { fin: v.fin, hasta: `hasta ${v.hasta}`, reciente: new Date() - v.fin < 12*36e5 };
 }
 B.lluviaVencida = () => { try { const V = B.S?.nivel_rio && avisoVencido(); return V ? `El último aviso de lluvia del INAMHI que tiene la app regía ${V.hasta}. ${SIN_AVISO}` : null; } catch(e) { return null; } };
-// Inicio y fin de un aviso: «desde las 19h00 del miércoles 30 hasta las 07h00 del jueves 31 de diciembre». null si la frase no trae las dos horas.
+// Inicio y fin de un aviso: «desde las 19h00 del miércoles 30 hasta las 07h00 del jueves 31 de diciembre» o «la noche del viernes 1 y la madrugada del sábado 2 de enero». null si falta el inicio o el fin.
 function ventana(f){
-  const m = new RegExp(`desde (las (\\d{1,2})[h:](\\d{2})(?: del? (?:\\p{L}+ )?(\\d{1,2})(?: de (${MES.join("|")}))?)?) hasta (las (\\d{1,2})[h:](\\d{2}) del? (?:\\p{L}+ )?(\\d{1,2}) de (${MES.join("|")}))`, "iu").exec(f); if (!m) return null;
-  const n = new Date(), mf = MES.indexOf(m[10].toLowerCase()), fin = new Date(n.getFullYear(), mf, +m[9], +m[7], +m[8]);
-  if (fin - n > 180*DAY) fin.setFullYear(fin.getFullYear()-1); else if (n - fin > 180*DAY) fin.setFullYear(fin.getFullYear()+1);
-  const di = m[4] ? +m[4] : +m[9], ini = new Date(fin.getFullYear(), m[5] ? MES.indexOf(m[5].toLowerCase()) : di > +m[9] ? mf-1 : mf, di, +m[2], +m[3]);
-  if (ini > fin) ini.setFullYear(ini.getFullYear()-1);
-  return { ini, fin, desde: m[1], hasta: m[6] };
+  const e = finDe(f); if (!e) return null; const u = new Date(e.fin - 1); // una noche termina a las 24h00: su fecha es la del día que acaba
+  const G = `((?:\\p{L}+ )?(\\d{1,2})(?: de (${MS}))?)`, en = (d, mes, h, mi) => { const x = new Date(u.getFullYear(), mes ? MES.indexOf(mes.toLowerCase()) : d > u.getDate() ? u.getMonth()-1 : u.getMonth(), d, h, mi); if (x > e.fin) x.setFullYear(x.getFullYear()-1); return x; };
+  let m = new RegExp(`desde (las (\\d{1,2})[h:](\\d{2})(?: del? ${G})?)`, "iu").exec(f);
+  if (m) return { ...e, ini: en(m[5] ? +m[5] : u.getDate(), m[6], +m[2], +m[3]), desde: m[1] };
+  m = new RegExp(`desde la (?:(${PT}) y (?:en )?(?:la )?)?(${PT}) del? ${G}`, "iu").exec(f) || (/desde|hasta/i.test(f) ? null : new RegExp(`(?:(${PT}) y (?:en )?(?:la )?)?(${PT}) del? ${G}`, "iu").exec(f)); if (!m) return null;
+  const p = (m[1] || m[2]).toLowerCase(); return { ...e, ini: en(+m[4], m[5], PARTE[p][0], 0), desde: `la ${p} del ${m[3]}` };
 }
 // Dos avisos seguidos de la misma lluvia y el mismo lugar (19h00 a 07h00 y 07h00 a 19h00) son uno solo para quien lo lee.
 const fuerza = f => /de moderadas a fuertes/i.test(f) ? "lluvias de moderadas a fuertes" : /lluvias? (muy )?(fuertes|intensas)/i.test(f) ? "lluvias fuertes" : "lluvias";
@@ -112,7 +120,7 @@ function tramo(f){
 function avisoLluvia(){
   const w = officialWarn(); if (!w.inamhi) return null;
   const fs = frasesLluvia();
-  const t = [...new Set((fs.length ? fs : [w.frase]).map(f => { const m = /hasta ((?:las \d{1,2}[h:]\d{2} )?(?:del? |el )?(?:\p{L}+ )?\d{1,2} de \p{L}+)/u.exec(f), v = tramo(f), h = v ? v.hasta : m?.[1];
+  const t = [...new Set((fs.length ? fs : [w.frase]).map(f => { const v = tramo(f), h = (v || finDe(f))?.hasta;
     return `${fuerza(f)} en ${enBabahoyo(f)}${v && v.ini > new Date() ? ` desde ${v.desde}` : ""}${h ? ` hasta ${h}` : ""}`; }))].slice(0,2);
   return `El INAMHI prevé ${t.join(", y ")}.`;
 }
@@ -121,6 +129,7 @@ function estadoAviso(f){
   const v = tramo(f), n = new Date(); if (!v) return "";
   if (n >= v.ini) return `Vigente ahora, hasta ${v.hasta}`;
   const min = (v.ini - n) / 6e4, h = Math.round(min / 60), hoyMismo = v.ini.toDateString() === n.toDateString();
+  if (!/^las /.test(v.desde)) return `Empieza en ${hoyMismo ? v.desde.replace(/ del? .*/, "") + " de hoy" : v.desde}`;
   return `Empieza a ${hoyMismo ? v.desde.replace(/ del? .*/, "") + " de hoy" : v.desde}${min < 60 ? ", en menos de 1 hora" : h <= 12 ? `, en ${h === 1 ? "cerca de 1 hora" : `unas ${h} horas`}` : ""}`;
 }
 B.avisoLluvia = () => { try { return B.S?.nivel_rio ? avisoLluvia() : null; } catch(e) { return null; } };
